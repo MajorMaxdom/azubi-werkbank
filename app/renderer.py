@@ -82,7 +82,15 @@ def day_load_text(task_count: int, minutes: int, t: Translator) -> str:
 
 def task_hash(task: Task) -> str:
     """SHA-256 of the normalized task content, excluding trainer-only data."""
-    payload = task.model_dump(mode="json", exclude={"trainer"})
+    # Solutions are left out so that adding them does not mark tasks as changed.
+    # Later additions stay out while unused, so existing hashes do not change.
+    payload = task.model_dump(
+        mode="json", exclude={"trainer": True, "answers": {"__all__": {"correct"}}}
+    )
+    for answer in payload.get("answers", []):
+        for key in ("columns", "rows"):
+            if answer.get(key) is None:
+                answer.pop(key, None)
     normalized = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
@@ -102,11 +110,14 @@ class TaskView:
 class ModuleView:
     module: Module
     tasks: list[TaskView]
+    index: int = 0  # 1-based position in the workbook
 
 
 @dataclass
 class DayView:
-    day: Day
+    """One day, or the single unnamed group of a workbook without days."""
+
+    day: Day | None
     index: int
     label: str
     nav_tag: str
@@ -130,43 +141,60 @@ class WorkbookView:
     def meta(self):
         return self.catalog.workbook
 
+    @property
+    def modules(self) -> list[ModuleView]:
+        return [m for d in self.days for m in d.modules]
+
 
 def build_view(catalog: Catalog, t: Translator | None = None) -> WorkbookView:
     t = t or get_translator()
     days: list[DayView] = []
     by_id: dict[str, TaskView] = {}
-    for d_index, day in enumerate(catalog.days, start=1):
-        nav_tag = day.nav_tag or str(d_index)
-        number_prefix = nav_tag if day.optional else str(d_index)
-        modules: list[ModuleView] = []
-        position = 0
-        minutes = 0
-        for module in day.modules:
-            views: list[TaskView] = []
-            for task in module.tasks:
-                position += 1
+    module_index = 0
+
+    def module_views(modules) -> list[ModuleView]:
+        nonlocal module_index
+        result = []
+        for module in modules:
+            module_index += 1
+            views = []
+            for position, task in enumerate(module.tasks, start=1):
                 view = TaskView(
                     task=task,
-                    number=task.number or f"{number_prefix}.{position}",
+                    number=task.number or f"{module_index}.{position}",
                     minutes=parse_duration(task.duration),
                     hash=task_hash(task),
                 )
-                minutes += view.minutes
                 views.append(view)
                 by_id[task.id] = view
-            modules.append(ModuleView(module=module, tasks=views))
+            result.append(ModuleView(module=module, tasks=views, index=module_index))
+        return result
+
+    def totals(modules: list[ModuleView]) -> tuple[int, int]:
+        tasks = [tv for m in modules for tv in m.tasks]
+        return len(tasks), sum(tv.minutes for tv in tasks)
+
+    for d_index, day in enumerate(catalog.days, start=1):
+        modules = module_views(day.modules)
+        count, minutes = totals(modules)
         days.append(
             DayView(
                 day=day,
                 index=d_index,
                 label=t("day.optional") if day.optional else t("day.label", n=d_index),
-                nav_tag=nav_tag,
+                nav_tag=day.nav_tag or str(d_index),
                 nav_label=day.nav_label or day.title,
-                task_count=position,
+                task_count=count,
                 minutes=minutes,
-                load=day_load_text(position, minutes, t),
+                load=day_load_text(count, minutes, t),
                 modules=modules,
             )
+        )
+    if not catalog.days:
+        modules = module_views(catalog.modules)
+        count, minutes = totals(modules)
+        days.append(
+            DayView(None, 1, "", "", "", count, minutes, day_load_text(count, minutes, t), modules)
         )
     css = theme_css(catalog.workbook.stylesheet)
     return WorkbookView(
@@ -212,6 +240,7 @@ def create_environment(t: Translator | None = None) -> Environment:
     env.filters["textarea_rows"] = textarea_rows
     env.filters["de_date"] = german_date
     env.filters["de_datetime"] = german_datetime
+    env.filters["answer_text"] = answer_text
     return env
 
 
@@ -234,6 +263,18 @@ def _local(value: datetime) -> datetime:
     if value.tzinfo is None:
         value = value.replace(tzinfo=UTC)
     return value.astimezone(_display_tz)
+
+
+UPLOAD_NAME_RE = re.compile(r"[0-9a-f]{16}\.(png|jpg|gif|webp)")
+
+
+def answer_text(value) -> str:
+    """Readable form of a stored answer (orphaned answers)."""
+    if isinstance(value, str):
+        return value
+    if value and isinstance(value[0], list):
+        return "\n".join(" | ".join(row) for row in value)
+    return ", ".join(value)
 
 
 def german_date(value) -> str:
@@ -336,6 +377,7 @@ def render_static(
     review: ReviewContext | None = None,
     view: WorkbookView | None = None,
     names: dict[str, str] | None = None,
+    uploads_dir: Path | None = None,
 ) -> str:
     """Render a self-contained HTML file with tokens, theme and fonts inlined.
 
@@ -345,6 +387,8 @@ def render_static(
     """
     env = create_environment(t)
     view = view or build_view(catalog, t)
+    pv = build_progress_view(view, progress, editable=False)
+    pv.uploads_dir = uploads_dir
     template = env.get_template("workbook.html")
     return template.render(
         wb=view,
@@ -356,11 +400,19 @@ def render_static(
         inline_css=Markup(inline_base_css()),
         inline_theme=Markup(view.theme_css),
         asset_url=static_asset_url(workbooks_dir or ROOT / "workbooks"),
-        pv=build_progress_view(view, progress, editable=False),
+        pv=pv,
     )
 
 
 # --------------------------------------------------------------------------- progress state
+
+
+def choice_result(answer, value) -> bool | None:
+    """Whether a choice answer is right; None without solution or without answer."""
+    if not answer.correct or not value:
+        return None
+    given = set(value) if isinstance(value, list) else {value}
+    return given == set(answer.correct)
 
 
 @dataclass
@@ -371,6 +423,7 @@ class ProgressView:
     editable: bool = False
     total: int = 0
     task_hashes: dict[str, str] = field(default_factory=dict)
+    uploads_dir: Path | None = None  # set for offline files: embed images from here
 
     def task(self, task_id: str) -> TaskProgress | None:
         return self.progress.tasks.get(task_id) if self.progress else None
@@ -383,10 +436,39 @@ class ProgressView:
         """The saved value if it still fits the answer type (types may change in
         the catalog after an answer was saved); otherwise None."""
         value = self.answer(task_id, answer.id)
-        multi = answer.type == "checklist" or (answer.type == "choice" and answer.multiple)
+        if answer.type == "table":
+            width = len(answer.columns or [])
+            fits = isinstance(value, list) and all(
+                isinstance(row, list) and len(row) == width for row in value
+            )
+            return value if fits else None
+        multi = answer.type in ("checklist", "image") or (
+            answer.type == "choice" and answer.multiple
+        )
         if multi:
-            return value if isinstance(value, list) else None
+            fits = isinstance(value, list) and all(isinstance(v, str) for v in value)
+            return value if fits else None
         return value if isinstance(value, str) else None
+
+    def table_rows(self, task_id: str, answer) -> list[list[str]]:
+        saved = self.answer_for(task_id, answer) or []
+        width = len(answer.columns or [])
+        missing = max(0, (answer.rows or 3) - len(saved))
+        return [*saved, *([""] * width for _ in range(missing))]
+
+    def image_url(self, name: str) -> str:
+        """Where an uploaded image is shown from (a data URI in exported files)."""
+        if self.uploads_dir is not None:
+            path = self.uploads_dir / name
+            return _data_uri(path) if UPLOAD_NAME_RE.fullmatch(name) and path.is_file() else ""
+        p = self.progress
+        return f"/workbooks/{p.workbook}/uploads/{p.user}/{name}" if p else ""
+
+    def check(self, task_id: str, answer) -> bool | None:
+        """Result of an auto-checked choice; None until the task is marked done."""
+        if not self.is_done(task_id):
+            return None
+        return choice_result(answer, self.answer_for(task_id, answer))
 
     def header(self, field_id: str) -> str:
         return self.progress.header.get(field_id, "") if self.progress else ""

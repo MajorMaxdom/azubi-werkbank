@@ -14,13 +14,15 @@
         },
         "type": {
           "default": "text",
-          "description": "text (multi-line) | short (one line) | checklist | choice | date",
+          "description": "text (multi-line) | short (one line) | checklist | choice | date | table | image (upload)",
           "enum": [
             "text",
             "short",
             "checklist",
             "choice",
-            "date"
+            "date",
+            "table",
+            "image"
           ],
           "title": "Type",
           "type": "string"
@@ -99,11 +101,60 @@
           "description": "Options (required for choice).",
           "title": "Options"
         },
+        "columns": {
+          "anyOf": [
+            {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Column headings (required for table).",
+          "title": "Columns"
+        },
+        "rows": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 50,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "table: number of empty rows shown at first (default 3).",
+          "title": "Rows"
+        },
         "multiple": {
           "default": false,
           "description": "choice: allow several options (checkboxes instead of radio buttons).",
           "title": "Multiple",
           "type": "boolean"
+        },
+        "correct": {
+          "anyOf": [
+            {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "choice: the right option(s), checked automatically. Never shown to apprentices.",
+          "title": "Correct"
         },
         "monospace": {
           "default": false,
@@ -1149,6 +1200,33 @@
           "description": "Markdown intro box below the header.",
           "title": "Intro"
         },
+        "audience": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Who the workbook is for, e.g. '1. Lehrjahr'.",
+          "title": "Audience"
+        },
+        "owner": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Username of the Fachbetreuer responsible for the content. Only they and\ncoordinators may then edit the workbook in the browser.",
+          "title": "Owner"
+        },
         "header_fields": {
           "default": [],
           "description": "Extra per-user inputs in the document header.",
@@ -1222,8 +1300,18 @@
       "title": "Levels",
       "type": "object"
     },
+    "modules": {
+      "default": [],
+      "description": "Modules -> tasks. Apprentices plan their time themselves.",
+      "items": {
+        "$ref": "#/$defs/Module"
+      },
+      "title": "Modules",
+      "type": "array"
+    },
     "days": {
-      "description": "Days -> modules -> tasks.",
+      "default": [],
+      "description": "Older format: modules grouped by day. Use either 'modules' or 'days'.",
       "items": {
         "$ref": "#/$defs/Day"
       },
@@ -1234,8 +1322,7 @@
   "required": [
     "schema_version",
     "workbook",
-    "levels",
-    "days"
+    "levels"
   ],
   "type": "object"
 }

@@ -27,14 +27,16 @@ from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.scalarstring import LiteralScalarString
 
 from app.files import atomic_write, locked
+from app.images import detect_image_type
 from app.loader import CatalogError, to_plain
 from app.models.catalog import Catalog, ImageBlock, check_references
 from app.models.progress import Progress
+from app.progress import is_filled
 
 BACKUP_DIR = "_backups"
 BACKUPS_KEPT = 10
 BLOCK_TYPES = {"text", "table", "snippet", "steps", "questions", "image", "note"}
-REQUIRED_TOP_LEVEL = {"schema_version", "workbook", "levels", "days"}
+REQUIRED_TOP_LEVEL = {"schema_version", "workbook", "levels", "days", "modules"}
 
 DEFAULT_LEVELS = {
     "understand": {"label": "Verstehen", "color": "blue",
@@ -157,14 +159,12 @@ def locked_ids(progress_root: Path, workbook_id: str) -> dict[str, set[str]]:
             continue
         for task_id, tp in progress.tasks.items():
             used = (
-                tp.done
-                or tp.review is not None
-                or any(v not in ("", []) for v in tp.answers.values())
+                tp.done or tp.review is not None or any(is_filled(v) for v in tp.answers.values())
             )
             if not used:
                 continue
             answers = locked_map.setdefault(task_id, set())
-            answers.update(aid for aid, v in tp.answers.items() if v not in ("", []))
+            answers.update(aid for aid, v in tp.answers.items() if is_filled(v))
     return locked_map
 
 
@@ -174,7 +174,7 @@ def missing_locked(catalog: Catalog, locked_map: dict[str, set[str]]) -> dict[st
     Returns ``{task_id: []}`` for a removed task and ``{task_id: [answer ids]}``
     for removed answer fields of a task that still exists.
     """
-    tasks = {t.id: t for d in catalog.days for m in d.modules for t in m.tasks}
+    tasks = {t.id: t for t in catalog.all_tasks()}
     missing: dict[str, list[str]] = {}
     for task_id, answer_ids in sorted(locked_map.items()):
         task = tasks.get(task_id)
@@ -329,24 +329,18 @@ def new_workbook_data(workbook_id: str, title: str, source: dict | None = None) 
         "schema_version": 1,
         "workbook": {"id": workbook_id, "version": "1.0.0", "title": title},
         "levels": copy.deepcopy(DEFAULT_LEVELS),
-        "days": [
+        "modules": [
             {
-                "id": "day-1",
-                "title": "Tag 1",
-                "modules": [
+                "code": "MOD-01",
+                "title": "Erstes Modul",
+                "tasks": [
                     {
-                        "code": "MOD-01",
-                        "title": "Erstes Modul",
-                        "tasks": [
-                            {
-                                "id": "mod01-task-1",
-                                "title": "Erste Aufgabe",
-                                "level": "understand",
-                                "duration": "30m",
-                                "requirement": "Beschreibe hier die Aufgabe.",
-                                "answers": [{"id": "answer", "label": "Deine Antwort:"}],
-                            }
-                        ],
+                        "id": "mod01-task-1",
+                        "title": "Erste Aufgabe",
+                        "level": "understand",
+                        "duration": "30m",
+                        "requirement": "Beschreibe hier die Aufgabe.",
+                        "answers": [{"id": "answer", "label": "Deine Antwort:"}],
                     }
                 ],
             }
@@ -366,22 +360,6 @@ _TRANSLIT = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
 
 class AssetTooLarge(Exception):
     """The uploaded image exceeds ``MAX_ASSET_BYTES``."""
-
-
-def detect_image_type(head: bytes) -> str | None:
-    """File extension (without dot) for PNG, JPEG, GIF or WebP data, else None.
-
-    Only the file signature counts; names and declared content types are ignored.
-    """
-    if head.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "png"
-    if head.startswith(b"\xff\xd8\xff"):
-        return "jpg"
-    if head.startswith((b"GIF87a", b"GIF89a")):
-        return "gif"
-    if len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WEBP":
-        return "webp"
-    return None
 
 
 def asset_basename(filename: str | None) -> str:

@@ -1,0 +1,10 @@
+# Holds workbooks, progress, users.yaml and password hashes. Back it up!
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: werkbank-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi

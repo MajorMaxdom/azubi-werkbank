@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import os
 from pathlib import Path
 from typing import Literal
@@ -40,6 +41,9 @@ class Config(BaseModel):
     login_lockout_minutes: int = Field(15, ge=1)
     invite_valid_hours: int = Field(72, ge=1)
     auth_mode: Literal["local"] = "local"  # reserved: "header" (Caddy forward_auth) later
+    # Reverse proxies whose X-Forwarded-For is believed (addresses or networks).
+    # Add the pod network of the ingress controller when running in Kubernetes.
+    trusted_proxies: list[str] = ["127.0.0.1", "::1"]
     # Secure cookies with the __Host- prefix. Only disable for plain-HTTP testing.
     secure_cookies: bool = True
     # Time zone for dates and times shown in the UI, CSV and exports.
@@ -48,12 +52,27 @@ class Config(BaseModel):
     # Caddy: certificate (with chain) and private key. Both or neither.
     tls_cert: Path | None = None
     tls_key: Path | None = None
+    # E-mail notifications; off unless smtp_host and mail_from are set. The
+    # password comes from smtp_password_file or $WERKBANK_SMTP_PASSWORD.
+    smtp_host: str | None = None
+    smtp_port: int = Field(587, ge=1, le=65535)
+    smtp_security: Literal["starttls", "tls", "none"] = "starttls"
+    smtp_user: str | None = None
+    smtp_password_file: Path | None = None
+    mail_from: str | None = None
 
     @model_validator(mode="after")
     def _tls_pair(self) -> Config:
         if (self.tls_cert is None) != (self.tls_key is None):
             raise ValueError("tls_cert and tls_key must be set together")
         return self
+
+    @field_validator("trusted_proxies")
+    @classmethod
+    def _networks(cls, values: list[str]) -> list[str]:
+        for value in values:
+            ipaddress.ip_network(value)  # raises ValueError on typos
+        return values
 
     @field_validator("timezone")
     @classmethod
@@ -94,7 +113,7 @@ class Config(BaseModel):
         resolved = {name: resolve(value) for name, value in self.paths.model_dump().items()}
         tls = {
             name: resolve(value)
-            for name in ("tls_cert", "tls_key")
+            for name in ("tls_cert", "tls_key", "smtp_password_file")
             if (value := getattr(self, name)) is not None
         }
         return self.model_copy(update={"paths": Paths(**resolved), **tls})

@@ -87,6 +87,8 @@ def schema(
     typer.echo(f"Wrote {output}")
 
 
+ROLES = ("coordinator", "trainer", "apprentice")
+
 user_app = typer.Typer(help="Manage users (users.yaml + credentials).", no_args_is_help=True)
 app.add_typer(user_app, name="user")
 
@@ -113,7 +115,7 @@ def _accounts(config: Path | None):
 def user_add(
     username: str = typer.Argument(..., help="Username (a-z, 0-9, '-')."),
     name: str = typer.Option(..., "--name", help="Full name shown in the UI."),
-    role: str = typer.Option(..., "--role", help="trainer | apprentice"),
+    role: str = typer.Option(..., "--role", help="coordinator | trainer | apprentice"),
     workbook: list[str] = typer.Option(
         None, "--workbook", help="Allowed workbook id (repeatable; default: all)."
     ),
@@ -122,8 +124,8 @@ def user_add(
     """Add a user to users.yaml and print an invite link."""
     from app.auth import is_valid_username
 
-    if role not in ("trainer", "apprentice"):
-        typer.echo("--role must be 'trainer' or 'apprentice'", err=True)
+    if role not in ROLES:
+        typer.echo("--role must be 'coordinator', 'trainer' or 'apprentice'", err=True)
         raise typer.Exit(2)
     if not is_valid_username(username):
         typer.echo(f"Invalid username: {username!r}", err=True)
@@ -135,6 +137,24 @@ def user_add(
     link = accounts.create_user(username, name, role, list(workbook or []) or None)  # type: ignore[arg-type]
     typer.echo(f"Added {username} ({role}). Invite link (single use):")
     typer.echo(link)
+
+
+@user_app.command("role")
+def user_role(
+    username: str = typer.Argument(...),
+    role: str = typer.Argument(..., help="coordinator | trainer | apprentice"),
+    config: Path | None = ConfigOption,
+) -> None:
+    """Change the role of an existing user."""
+    if role not in ROLES:
+        typer.echo("role must be 'coordinator', 'trainer' or 'apprentice'", err=True)
+        raise typer.Exit(2)
+    accounts = _accounts(config)
+    if accounts.directory.get(username) is None:
+        typer.echo(f"Unknown user: {username}", err=True)
+        raise typer.Exit(1)
+    accounts.directory.set_role(username, role)  # type: ignore[arg-type]
+    typer.echo(f"{username} is now {role}")
 
 
 @user_app.command("reset")
@@ -191,7 +211,7 @@ def serve(config: Path | None = ConfigOption) -> None:
             host=settings.listen_host,
             port=settings.listen_port,
             proxy_headers=True,
-            forwarded_allow_ips="127.0.0.1",
+            forwarded_allow_ips=",".join(settings.trusted_proxies),
             timeout_graceful_shutdown=5,
             server_header=False,
             ssl_certfile=str(tls[0]) if tls else None,

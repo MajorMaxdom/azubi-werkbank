@@ -7,6 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.models.catalog import Catalog, check_references, is_safe_asset_path
+from app.renderer import build_view, render_static
 from tests.conftest import task_of
 
 
@@ -249,3 +250,19 @@ def test_monospace_only_for_text_and_short(catalog_data):
     assert errors_for(catalog_data) == []
     task_of(catalog_data)["answers"] = [{"id": "c", "type": "date", "monospace": True}]
     assert "monospace_type" in types(catalog_data)
+
+
+def test_modules_without_days(catalog_data):
+    catalog_data["modules"] = catalog_data.pop("days")[0]["modules"]
+    catalog = Catalog.model_validate(catalog_data)
+    assert [t.id for t in catalog.all_tasks()] == ["t1"]
+    view = build_view(catalog)
+    assert view.tasks_by_id["t1"].number == "1.1" and view.days[0].day is None
+    html = render_static(catalog)
+    assert 'class="day-banner"' not in html and 'id="module-1"' in html
+
+
+def test_days_and_modules_together_are_rejected(catalog_data):
+    catalog_data["modules"] = catalog_data["days"][0]["modules"]
+    with pytest.raises(ValidationError):
+        Catalog.model_validate(catalog_data)

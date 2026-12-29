@@ -9,7 +9,7 @@ build/
 dist/
 
 # Runtime data (never commit)
-config.yaml
+/config.yaml
 progress/
 data/
 users.yaml

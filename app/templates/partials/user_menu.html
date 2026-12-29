@@ -4,7 +4,7 @@
   {% if identity.is_trainer %}
   <a href="/admin/overview">{{ t('nav.overview') }}</a>
   <a href="/admin/editor">{{ t('nav.editor') }}</a>
-  <a href="/admin/users">{{ t('nav.users') }}</a>
+  {% if identity.can_admin %}<a href="/admin/users">{{ t('nav.users') }}</a>{% endif %}
   <a href="/admin/catalogs">{{ t('nav.catalogs') }}</a>
   {% endif %}
   <a href="/account">{{ t('account.nav') }}</a>

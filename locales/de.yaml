@@ -48,6 +48,7 @@ export:
   not_signed: Noch nicht abgenommen.
 
 workbook:
+  owner_line: "Arbeitsheft von {name}"
   preview_trainer: "Vorschau: Als Fachbetreuer kannst du in diesem Heft keine Antworten speichern."
 
 task:
@@ -57,6 +58,23 @@ task:
   hints: Hilfestellung anzeigen
   bonus: Extra, wenn du früher fertig bist
   mark_done: Aufgabe erledigt
+  empty_done: Bitte fülle erst etwas aus, bevor du die Aufgabe als erledigt markierst.
+
+upload:
+  add: Bild hinzufügen
+  add_row: Zeile hinzufügen
+  image: "Bild {n}"
+  delete: Bild entfernen
+  hint: PNG, JPEG, GIF oder WebP, höchstens 5 MB pro Bild und 5 Bilder pro Feld.
+  too_large: Die Datei ist zu groß (höchstens 5 MB).
+  wrong_type: Dieses Dateiformat ist nicht erlaubt.
+  too_many: Mehr als 5 Bilder sind hier nicht möglich.
+  failed: Hochladen fehlgeschlagen. Bitte versuche es noch einmal.
+
+check:
+  right: Richtig
+  wrong: Noch nicht richtig
+  solution: "Richtige Antwort: {answers}"
 
 block:
   note_info: Hinweis
@@ -164,6 +182,7 @@ events:
 index:
   title: Arbeitshefte
   heading: Deine Arbeitshefte
+  greeting: "Hallo {name}!"
   empty: Es sind noch keine Arbeitshefte vorhanden.
   tasks:
     one: "{count} Aufgabe"
@@ -183,7 +202,15 @@ admin:
     username_placeholder: leer lassen für Vorschlag
     name: Name
     role: Rolle
+    role_coordinator: Ausbildungskoordinator
     role_trainer: Fachbetreuer
+    make_coordinator: Zum Koordinator machen
+    make_trainer: Zum Fachbetreuer machen
+    email: E-Mail
+    email_hint: Optional. Für Benachrichtigungen und zum Anmelden statt mit dem Benutzernamen.
+    error_email: Das ist keine gültige E-Mail-Adresse.
+    error_email_taken: Diese E-Mail-Adresse gehört schon zu einem anderen Konto.
+    error_self_role: Du kannst deine eigene Rolle nicht ändern.
     role_apprentice: Azubi
     workbooks: Arbeitshefte
     workbooks_hint: Nur für Azubis. Keine Auswahl bedeutet alle Hefte.
@@ -215,7 +242,7 @@ admin:
     error_username: "Ungültiger Benutzername: nur a–z, 0–9 und „-“, Beginn mit Buchstabe oder Ziffer."
     error_exists: Diesen Benutzernamen gibt es bereits.
     error_self: Du kannst dein eigenes Konto nicht deaktivieren.
-    error_supervisor: Als Fachbetreuer können nur Nutzer mit der Rolle Fachbetreuer eingetragen werden.
+    error_supervisor: Als Fachbetreuer können nur Nutzer mit der Rolle Fachbetreuer oder Ausbildungskoordinator eingetragen werden.
     edit: Bearbeiten
     edit_title: "Azubi bearbeiten: {name}"
     edit_intro: Lege fest, welche Arbeitshefte der Azubi bearbeitet und wer sie kontrolliert. Einzelne Aufgaben können einen anderen Fachbetreuer haben.
@@ -246,6 +273,10 @@ admin:
     version: Version
     status: Status
     loaded_at: Geladen
+    owner: Verantwortlich
+    changed_at: Zuletzt geändert
+    remind: Erinnern
+    reminded: Die Erinnerung wurde verschickt.
     status_ok: OK
     status_error: Fehler
     status_stale: Fehler – letzte gültige Version aktiv
@@ -289,8 +320,13 @@ errors:
     other: Ungültiges Format.
   duplicate_id: "{kind} „{id}“ ist doppelt vergeben."
   unknown_level: "Unbekannte Stufe „{level}“. Definiert: {defined}."
+  days_and_modules: Entweder „modules“ oder „days“ verwenden, nicht beides.
   blocks_exclusive: "„blocks“ kann nicht zusammen mit {fields} verwendet werden."
   choice_options: Antworttyp „choice“ braucht „options“.
+  table_columns: Antworttyp „table“ braucht „columns“.
+  correct_type: „correct“ ist nur beim Antworttyp „choice“ erlaubt.
+  correct_unknown: „correct“ muss Einträge aus „options“ nennen.
+  correct_single: Bei Einfachauswahl genau eine richtige Antwort angeben.
   checklist_items: Antworttyp „checklist“ braucht „items“.
   monospace_type: „monospace“ ist nur bei den Antworttypen „text“ und „short“ erlaubt.
   asset_path: "Bildpfad „{src}“ muss innerhalb von workbooks/assets/ liegen."
@@ -309,6 +345,7 @@ errors:
 auth:
   login_title: Anmelden
   username: Benutzername
+  login_name: Benutzername oder E-Mail
   password: Passwort
   login: Anmelden
   logout: Abmelden
@@ -328,6 +365,9 @@ editor:
   title: Arbeitshefte bearbeiten
   intro: Hefte im Browser bearbeiten oder neu anlegen. Gespeichert wird als YAML im Verzeichnis „workbooks“; vor jedem Speichern wird die alte Datei gesichert.
   edit: Bearbeiten
+  preview: Vorschau
+  preview_close: Vorschau schließen
+  not_owner: Nur die verantwortliche Person oder die Koordination kann dieses Heft bearbeiten.
   has_errors: Datei hat Fehler – es wird die letzte gültige Version bearbeitet.
   not_editable: Erst die Fehler in der Datei beheben (siehe Kataloge).
   new_heading: Neues Arbeitsheft
@@ -374,11 +414,19 @@ editor_ui:
   section_colors: Farben (optional)
   section_levels: Stufen
   section_days: Tage, Module und Aufgaben
+  section_modules: Module und Aufgaben
+  dissolve_days: Tage auflösen (nur noch Module)
+  hint_dissolve_days: Dieses Heft ist in Tage gegliedert. Ohne Tage teilen sich die Azubis die Module selbst ein.
   field_id: ID
   field_version: Version
   field_title: Titel
   field_subtitle: Untertitel
   field_brand: Kurzname in der Kopfleiste
+  field_audience: Zielgruppe
+  hint_audience: z. B. 1. Lehrjahr
+  field_owner: Fachlich verantwortlich
+  hint_owner: Ist jemand eingetragen, kann nur diese Person oder die Koordination das Heft bearbeiten.
+  owner_none: — niemand —
   field_footer: Fußzeile
   field_description: Beschreibung für die Startseite
   field_intro: Einleitung
@@ -441,6 +489,10 @@ editor_ui:
   answer_type_checklist: Checkliste
   answer_type_choice: Auswahl
   answer_type_date: Datum
+  answer_type_table: Tabelle
+  answer_type_image: Bild-Upload
+  answer_columns: Spaltenüberschriften
+  answer_rows: Anzahl leerer Zeilen
   answer_label: Beschriftung
   answer_placeholder: Platzhalter
   answer_height: Mindesthöhe (px)
@@ -448,6 +500,8 @@ editor_ui:
   answer_items: Einträge der Checkliste
   answer_options: Auswahlmöglichkeiten
   answer_multiple: Mehrfachauswahl
+  answer_correct: Richtige Antworten (für die automatische Prüfung)
+  hint_correct: Wortgleich wie in den Auswahlmöglichkeiten, eine pro Zeile. Leer = keine Prüfung. Azubis sehen die Lösung nie.
   blocks: Blöcke
   block_type: Art
   block_type_text: Text
@@ -493,7 +547,7 @@ editor_ui:
   hint_id: a–z, 0–9 und „-“. Nicht mehr ändern, sobald Azubis begonnen haben.
   hint_workbook_id: Kann nicht geändert werden.
   hint_version: z. B. 1.0.0 – bei jeder Veröffentlichung erhöhen.
-  hint_number: leer = automatisch (Tag.Position)
+  hint_number: leer = automatisch (Modul.Aufgabe)
   hint_duration: z. B. 30m, 1h, 1h30m
   hint_src: z. B. assets/heft-id/bild.png
   hint_colors: Hex-Farben wie #1B365D. Leer lassen = Standardfarbe.
@@ -673,3 +727,24 @@ editor_delete:
   submit: Heft endgültig löschen
   error_confirm: Die eingetippte Heft-ID stimmt nicht. Es wurde nichts gelöscht.
   done: "Das Heft „{id}“ wurde gelöscht. Die Katalogdatei liegt in workbooks/_backups/deleted/."
+
+submit:
+  intro: Deine Antworten werden automatisch gespeichert. Wenn du fertig bist, gib deine erledigten Aufgaben zur Kontrolle ab.
+  button: Speichern und zur Kontrolle abgeben
+  done: "Gespeichert. Zur Kontrolle abgegeben: {count} Aufgabe(n)."
+  nothing: Gespeichert. Es gibt keine neu erledigten Aufgaben zum Abgeben.
+  failed: Abgeben fehlgeschlagen. Bitte lade die Seite neu und versuche es noch einmal.
+
+mail:
+  submitted:
+    subject: "{apprentice} hat Aufgaben zur Kontrolle abgegeben"
+    body: "Hallo {recipient},\n\n{apprentice} hat im Heft „{workbook}“ Aufgaben zur Kontrolle abgegeben.\n\n{url}\n"
+  question:
+    subject: "Rückfrage von {sender}"
+    body: "Hallo {recipient},\n\n{sender} hat im Heft „{workbook}“ eine Rückfrage gestellt.\n\n{url}\n"
+  answered:
+    subject: "Neue Nachricht von {sender}"
+    body: "Hallo {recipient},\n\n{sender} hat dir im Heft „{workbook}“ geantwortet.\n\n{url}\n"
+  reminder:
+    subject: "Bitte Arbeitsheft prüfen: {workbook}"
+    body: "Hallo {recipient},\n\nbitte prüfe, ob die Inhalte im Heft „{workbook}“ noch aktuell sind.\n\n{url}\n"

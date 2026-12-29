@@ -10,6 +10,7 @@
   var T = {};
   var state = null;        // catalog data; levels are edited as state._levels (array)
   var baseHash = null;
+  var staff = [];          // [username, name] of possible workbook owners
   var locked = {};         // task id -> [answer ids] with saved data
   var origIds = new WeakMap();
   var uids = new WeakMap();
@@ -22,7 +23,7 @@
   var MAX_ASSET_BYTES = 5 * 1024 * 1024;
 
   var LEVEL_COLORS = ["blue", "ochre", "green", "grey", "red"];
-  var ANSWER_TYPES = ["text", "short", "checklist", "choice", "date"];
+  var ANSWER_TYPES = ["text", "short", "checklist", "choice", "date", "table", "image"];
   var HEADER_TYPES = ["short", "text", "date"];
   var BLOCK_TYPES = ["text", "table", "snippet", "steps", "questions", "image", "note"];
   var COLOR_KEYS = ["paper", "card", "ink", "muted", "line", "accent", "accent_hover",
@@ -120,12 +121,17 @@
     return id;
   }
 
+  // Modules of the workbook, whether they are listed directly or grouped by day.
+  function allModules() {
+    var list = (state.modules || []).slice();
+    (state.days || []).forEach(function (d) { list = list.concat(d.modules || []); });
+    return list;
+  }
+
   function allTaskIds() {
     var ids = [];
-    (state.days || []).forEach(function (d) {
-      (d.modules || []).forEach(function (m) {
-        (m.tasks || []).forEach(function (task) { ids.push(task.id); });
-      });
+    allModules().forEach(function (m) {
+      (m.tasks || []).forEach(function (task) { ids.push(task.id); });
     });
     return ids;
   }
@@ -237,6 +243,8 @@
         field(t("field_title"), p + ".title", "text", { wide: true }),
         field(t("field_subtitle"), p + ".subtitle", "text", { wide: true }),
         field(t("field_brand"), p + ".brand", "text"),
+        field(t("field_audience"), p + ".audience", "text", { hint: t("hint_audience") }),
+        field(t("field_owner"), p + ".owner", "select", { hint: t("hint_owner"), options: ownerOptions() }),
         field(t("field_footer"), p + ".footer", "text"),
         field(t("field_description"), p + ".description", "textarea", { wide: true, rows: 2 }),
         field(t("field_intro"), p + ".intro", "textarea", { wide: true, rows: 8, hint: t("hint_markdown") }),
@@ -244,6 +252,10 @@
         field(t("signoff_title"), p + ".signoff.title", "text")),
       headerFields(),
       colorsSection());
+  }
+
+  function ownerOptions() {
+    return [["", t("owner_none")]].concat(staff.map(function (s) { return [s[0], s[1] + " (" + s[0] + ")"]; }));
   }
 
   function headerFields() {
@@ -294,19 +306,45 @@
       button("add-level", "_levels", "+ " + t("add_level")));
   }
 
-  function taskNumber(day, dayIndex, position, task) {
-    if (task.number) return task.number;
-    var prefix = day.optional ? (day.nav_tag || String(dayIndex + 1)) : String(dayIndex + 1);
-    return prefix + "." + position;
+  function moduleBlock(module, listPath, index, length, number) {
+    var mp = listPath + "." + index;
+    return el("div", { className: "editor-module" },
+      el("div", { className: "editor-head" },
+        el("span", { className: "module-code", "data-mirror": mp + ".code", text: module.code || "" }),
+        el("strong", { "data-mirror": mp + ".title", text: module.title || "" }),
+        itemTools(listPath, index, length)),
+      el("div", { className: "field-grid" },
+        field(t("module_code"), mp + ".code", "text", { mono: true, mirror: mp + ".code" }),
+        field(t("field_title"), mp + ".title", "text", { mirror: mp + ".title" }),
+        field(t("module_objective"), mp + ".objective", "textarea", { wide: true, rows: 2, hint: t("hint_markdown") })),
+      el("ol", { className: "editor-tasks" },
+        (module.tasks || []).map(function (task, ti) {
+          return taskItem(task, mp + ".tasks", ti, module.tasks.length, task.number || (number + "." + (ti + 1)));
+        })),
+      button("add-task", mp + ".tasks", "+ " + t("add_task")));
+  }
+
+  function modulesSection() {
+    if ((state.days || []).length) return daysSection();
+    var list = state.modules || [];
+    return el("section", { className: "editor-section" },
+      el("h2", { className: "section-title", text: t("section_modules") }),
+      el("div", { className: "panel editor-day" },
+        list.map(function (module, mi) {
+          return moduleBlock(module, "modules", mi, list.length, mi + 1);
+        }),
+        button("add-module", "modules", "+ " + t("add_module"), { primary: true })));
   }
 
   function daysSection() {
     var days = state.days || [];
+    var moduleNumber = 0;
     return el("section", { className: "editor-section" },
       el("h2", { className: "section-title", text: t("section_days") }),
+      el("p", { className: "field-hint", text: t("hint_dissolve_days") }),
+      button("dissolve-days", "days", t("dissolve_days")),
       days.map(function (day, di) {
         var dp = "days." + di;
-        var position = 0;
         return el("div", { className: "panel editor-day" },
           el("div", { className: "editor-head" },
             el("span", { className: "micro-label", text: t("day_label", { n: di + 1 }) }),
@@ -320,22 +358,8 @@
             field(t("day_nav_tag"), dp + ".nav_tag", "text", { mono: true }),
             field(t("day_optional"), dp + ".optional", "checkbox")),
           (day.modules || []).map(function (module, mi) {
-            var mp = dp + ".modules." + mi;
-            return el("div", { className: "editor-module" },
-              el("div", { className: "editor-head" },
-                el("span", { className: "module-code", "data-mirror": mp + ".code", text: module.code || "" }),
-                el("strong", { "data-mirror": mp + ".title", text: module.title || "" }),
-                itemTools(dp + ".modules", mi, day.modules.length)),
-              el("div", { className: "field-grid" },
-                field(t("module_code"), mp + ".code", "text", { mono: true, mirror: mp + ".code" }),
-                field(t("field_title"), mp + ".title", "text", { mirror: mp + ".title" }),
-                field(t("module_objective"), mp + ".objective", "textarea", { wide: true, rows: 2, hint: t("hint_markdown") })),
-              el("ol", { className: "editor-tasks" },
-                (module.tasks || []).map(function (task, ti) {
-                  position += 1;
-                  return taskItem(task, mp + ".tasks", ti, module.tasks.length, taskNumber(day, di, position, task));
-                })),
-              button("add-task", mp + ".tasks", "+ " + t("add_task")));
+            moduleNumber += 1;
+            return moduleBlock(module, dp + ".modules", mi, day.modules.length, moduleNumber);
           }),
           button("add-module", dp + ".modules", "+ " + t("add_module")));
       }),
@@ -421,7 +445,10 @@
             type === "text" || type === "short" ? field(t("answer_monospace"), ap + ".monospace", "checkbox") : null,
             type === "checklist" ? field(t("answer_items"), ap + ".items", "lines", { rows: 3, hint: t("hint_lines") }) : null,
             type === "choice" ? field(t("answer_options"), ap + ".options", "lines", { rows: 3, hint: t("hint_lines") }) : null,
-            type === "choice" ? field(t("answer_multiple"), ap + ".multiple", "checkbox") : null));
+            type === "table" ? field(t("answer_columns"), ap + ".columns", "lines", { rows: 3, hint: t("hint_lines") }) : null,
+            type === "table" ? field(t("answer_rows"), ap + ".rows", "number") : null,
+            type === "choice" ? field(t("answer_multiple"), ap + ".multiple", "checkbox") : null,
+            type === "choice" ? field(t("answer_correct"), ap + ".correct", "lines", { rows: 2, hint: t("hint_correct") }) : null));
       }),
       button("add-answer", tp + ".answers", "+ " + t("add_answer")));
   }
@@ -595,7 +622,7 @@
     form.textContent = "";
     form.appendChild(metaSection());
     form.appendChild(levelsSection());
-    form.appendChild(daysSection());
+    form.appendChild(modulesSection());
     window.scrollTo(0, scroll);
   }
 
@@ -613,11 +640,16 @@
       var ids = state.days.map(function (d) { return d.id; });
       state.days.push({ id: uniqueId("day-" + (state.days.length + 1), ids), title: t("new_day_title"), modules: [] });
     },
+    "dissolve-days": function () {
+      state.modules = allModules();
+      delete state.days;
+      openTasks = {};
+    },
     "add-module": function (path) {
       var list = getPath(path) || [];
       setPath(path, list);
       var codes = [];
-      state.days.forEach(function (d) { (d.modules || []).forEach(function (m) { codes.push(m.code); }); });
+      allModules().forEach(function (m) { codes.push(m.code); });
       list.push({ code: uniqueId("MOD-" + String(codes.length + 1).padStart(2, "0"), codes), title: t("new_module_title"), tasks: [] });
     },
     "add-task": function (path) {
@@ -733,7 +765,8 @@
 
   function update(input, isChange) {
     var path = input.getAttribute && input.getAttribute("data-path");
-    if (!path || input.readOnly) return;
+    // Action controls (the layout radios) carry data-path too; they are not fields.
+    if (!path || input.readOnly || input.getAttribute("data-action")) return;
     var kind = input.getAttribute("data-kind");
     var value = parse(kind, input);
     setPath(path, value);
@@ -756,8 +789,41 @@
 
   // ------------------------------------------------------------------ preview
 
-  function preview(path) {
-    var box = document.querySelector('[data-preview="' + path + '"]');
+  var lastTask = null;  // task object last worked on; the top bar previews it
+
+  function taskPaths() {
+    var paths = [];
+    (state.modules || []).forEach(function (m, mi) {
+      (m.tasks || []).forEach(function (task, ti) { paths.push("modules." + mi + ".tasks." + ti); });
+    });
+    (state.days || []).forEach(function (d, di) {
+      (d.modules || []).forEach(function (m, mi) {
+        (m.tasks || []).forEach(function (task, ti) { paths.push("days." + di + ".modules." + mi + ".tasks." + ti); });
+      });
+    });
+    return paths;
+  }
+
+  function remember(target) {
+    var item = target.closest && target.closest("[data-task-path]");
+    if (item && state) lastTask = getPath(item.getAttribute("data-task-path"));
+  }
+
+  function previewFromBar() {
+    var paths = taskPaths();
+    var path = paths.filter(function (p) { return getPath(p) === lastTask; })[0] || paths[0];
+    if (!path) return;
+    var dialog = document.querySelector("[data-preview-dialog]");
+    if (dialog.showModal) dialog.showModal();
+    else dialog.setAttribute("open", "");
+    preview(path, document.querySelector('[data-preview="_dialog"]'));
+  }
+
+  root.addEventListener("focusin", function (event) { remember(event.target); });
+  root.addEventListener("click", function (event) { remember(event.target); });
+
+  function preview(path, target) {
+    var box = target || document.querySelector('[data-preview="' + path + '"]');
     if (!box) return;
     box.textContent = t("loading");
     api("POST", "/api/editor/preview", { task: strip(getPath(path)), levels: levelsDict() }).then(function (res) {
@@ -828,7 +894,7 @@
   function showErrors(errors) {
     // Open every task that contains an error, then mark the fields.
     errors.forEach(function (e) {
-      var m = clientPath(e.path).match(/^(days\.\d+\.modules\.\d+\.tasks\.\d+)/);
+      var m = clientPath(e.path).match(/^((?:days\.\d+\.)?modules\.\d+\.tasks\.\d+)/);
       if (m) {
         var task = getPath(m[1]);
         if (task) openTasks[uid(task)] = true;
@@ -919,6 +985,7 @@
   }
 
   document.addEventListener("click", function (event) {
+    if (event.target.closest("[data-editor-preview]")) { previewFromBar(); return; }
     var save_ = event.target.closest("[data-editor-save]");
     if (save_) { event.preventDefault(); save(); return; }
     if (event.target.closest("[data-reload]")) { dirty = false; window.location.reload(); return; }
@@ -945,12 +1012,10 @@
   // ------------------------------------------------------------------ load
 
   function rememberOrigIds() {
-    (state.days || []).forEach(function (d) {
-      (d.modules || []).forEach(function (m) {
-        (m.tasks || []).forEach(function (task) {
-          origIds.set(task, task.id);
-          (task.answers || []).forEach(function (a) { origIds.set(a, a.id); });
-        });
+    allModules().forEach(function (m) {
+      (m.tasks || []).forEach(function (task) {
+        origIds.set(task, task.id);
+        (task.answers || []).forEach(function (a) { origIds.set(a, a.id); });
       });
     });
   }
@@ -970,6 +1035,8 @@
     });
     delete state.levels;
     rememberOrigIds();
+    staff = loaded.staff || [];
+    document.querySelectorAll("[data-editor-preview]").forEach(function (b) { b.disabled = false; });
     document.querySelectorAll("[data-editor-save]").forEach(function (b) { b.disabled = false; });
     status(null);
     render();

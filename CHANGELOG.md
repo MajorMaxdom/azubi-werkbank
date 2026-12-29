@@ -4,6 +4,73 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.18.0] - 2026-12-29
+
+### Added
+- Container image (`Dockerfile`) and Kubernetes manifests (`deploy/k8s/`,
+  guide `deploy/KUBERNETES.md`), `/healthz`.
+- Config `trusted_proxies`, so the client address is correct behind an ingress.
+
+### Fixed
+- "Neues Arbeitsheft": the id field's input pattern was rejected by current
+  browsers.
+
+## [1.17.0] - 2026-12-29
+
+### Added
+- Optional e-mail notifications (SMTP): tasks handed in, questions, answers
+  and reminders to keep a workbook current. Users have an optional `email` and
+  may sign in with it.
+- "Speichern und zur Kontrolle abgeben" at the end of a workbook.
+- Workbook keys `audience` and `owner` (responsible Fachbetreuer; only they and
+  coordinators edit it in the browser).
+- Editor: "Vorschau" in the fixed top bar. Greeting with the name.
+
+## [1.16.0] - 2026-12-29
+
+### Added
+- Answer types `table` (columns, growing rows) and `image` (apprentices upload
+  PNG, JPEG, GIF or WebP, 5 MB, five per field). Images are visible to their
+  owner and staff only, and are part of exports, the data ZIP and deletion.
+
+## [1.15.0] - 2026-12-29
+
+### Added
+- Choice answers can carry `correct`; the result (right / not yet right) is
+  shown once the task is marked done. Solutions never reach apprentices.
+
+### Changed
+- A task with answer fields can only be marked done when something is filled
+  in. Emptying all fields removes the tick.
+
+## [1.14.0] - 2026-12-29
+
+### Added
+- Workbooks list their `modules` directly; fixed days are no longer needed.
+  The editor can dissolve the days of an existing workbook.
+
+### Changed
+- Tasks are numbered `<module>.<task>` (before: `<day>.<task>`). Manual `number`
+  values stay. Catalogs with `days` still load.
+
+## [1.13.0] - 2026-12-29
+
+### Added
+- Role `coordinator` (Ausbildungskoordinator): administers users and
+  assignments, reviews like a Fachbetreuer and may be entered as one.
+  `werkbank user role <name> <role>` changes roles; the installer creates a
+  coordinator as first user.
+
+### Changed
+- User administration and bulk assignment are reserved for coordinators. While
+  no active coordinator exists, Fachbetreuer keep these rights.
+
+## [1.12.1] - 2026-12-29
+
+### Fixed
+- Editor: switching a task to "Freie Blöcke" and back wiped the task list (the
+  layout radio overwrote the whole task).
+
 ## [1.12.0] - 2026-10-07
 
 ### Added

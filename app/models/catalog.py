@@ -125,6 +125,11 @@ class WorkbookMeta(Strict):
     """One or two sentences for the start page."""
     intro: str | None = None
     """Markdown intro box below the header."""
+    audience: str | None = None
+    """Who the workbook is for, e.g. '1. Lehrjahr'."""
+    owner: Id | None = None
+    """Username of the Fachbetreuer responsible for the content. Only they and
+    coordinators may then edit the workbook in the browser."""
     header_fields: list[HeaderField] = []
     """Extra per-user inputs in the document header."""
     footer: str | None = None
@@ -156,8 +161,8 @@ class Level(Strict):
 class Answer(Strict):
     id: Id
     """Unique within the task; the answer is stored under it."""
-    type: Literal["text", "short", "checklist", "choice", "date"] = "text"
-    """text (multi-line) | short (one line) | checklist | choice | date"""
+    type: Literal["text", "short", "checklist", "choice", "date", "table", "image"] = "text"
+    """text (multi-line) | short (one line) | checklist | choice | date | table | image (upload)"""
     label: str | None = None
     """Label shown above the input."""
     placeholder: str | None = None
@@ -168,8 +173,14 @@ class Answer(Strict):
     """Checkbox items (required for checklist)."""
     options: list[NonEmpty] | None = None
     """Options (required for choice)."""
+    columns: list[NonEmpty] | None = None
+    """Column headings (required for table)."""
+    rows: PositiveInt | None = Field(None, le=50)
+    """table: number of empty rows shown at first (default 3)."""
     multiple: bool = False
     """choice: allow several options (checkboxes instead of radio buttons)."""
+    correct: list[NonEmpty] | None = None
+    """choice: the right option(s), checked automatically. Never shown to apprentices."""
     monospace: bool = False
     """Fixed-width font for tables, protocols or command output (text/short)."""
 
@@ -181,6 +192,19 @@ class Answer(Strict):
             )
         if self.type == "choice" and not self.options:
             raise PydanticCustomError("choice_options", "Answer type 'choice' needs 'options'")
+        if self.type == "table" and not self.columns:
+            raise PydanticCustomError("table_columns", "Answer type 'table' needs 'columns'")
+        if self.correct is not None:
+            if self.type != "choice":
+                raise PydanticCustomError("correct_type", "'correct' is only allowed for choice")
+            if any(option not in (self.options or []) for option in self.correct):
+                raise PydanticCustomError(
+                    "correct_unknown", "'correct' must name entries of 'options'"
+                )
+            if not self.multiple and len(self.correct) != 1:
+                raise PydanticCustomError(
+                    "correct_single", "Single choice needs exactly one 'correct'"
+                )
         if self.type == "checklist" and not self.items:
             raise PydanticCustomError("checklist_items", "Answer type 'checklist' needs 'items'")
         return self
@@ -352,8 +376,24 @@ class Catalog(Strict):
     """Workbook metadata."""
     levels: dict[str, Level] = Field(min_length=1)
     """Difficulty levels; tasks reference them by key."""
-    days: list[Day]
-    """Days -> modules -> tasks."""
+    modules: list[Module] = []
+    """Modules -> tasks. Apprentices plan their time themselves."""
+    days: list[Day] = []
+    """Older format: modules grouped by day. Use either 'modules' or 'days'."""
+
+    @model_validator(mode="after")
+    def _one_structure(self) -> Catalog:
+        if self.days and self.modules:
+            raise PydanticCustomError(
+                "days_and_modules", "Use either 'modules' or 'days', not both"
+            )
+        return self
+
+    def all_modules(self) -> list[Module]:
+        return self.modules or [m for d in self.days for m in d.modules]
+
+    def all_tasks(self) -> list[Task]:
+        return [t for m in self.all_modules() for t in m.tasks]
 
 
 # --------------------------------------------------------------------------- cross checks
@@ -385,30 +425,34 @@ def check_references(catalog: Catalog) -> list[ReferenceIssue]:
     task_ids: set[str] = set()
     module_codes: set[str] = set()
 
+    groups: list[tuple[tuple[str | int, ...], Module]] = [
+        (("modules", m), module) for m, module in enumerate(catalog.modules)
+    ]
     for d, day in enumerate(catalog.days):
         if day.id in day_ids:
             issues.append(_dup(("days", d, "id"), "day", day.id))
         day_ids.add(day.id)
-        for m, module in enumerate(day.modules):
-            base = ("days", d, "modules", m)
-            if module.code in module_codes:
-                issues.append(_dup((*base, "code"), "module code", module.code))
-            module_codes.add(module.code)
-            for t, task in enumerate(module.tasks):
-                tloc = (*base, "tasks", t)
-                if task.id in task_ids:
-                    issues.append(_dup((*tloc, "id"), "task", task.id))
-                task_ids.add(task.id)
-                if task.level not in catalog.levels:
-                    defined = ", ".join(catalog.levels)
-                    issues.append(
-                        ReferenceIssue(
-                            loc=(*tloc, "level"),
-                            type="unknown_level",
-                            message=f"Unknown level '{task.level}' (defined: {defined})",
-                            ctx={"level": task.level, "defined": defined},
-                        )
+        groups += [(("days", d, "modules", m), module) for m, module in enumerate(day.modules)]
+
+    for base, module in groups:
+        if module.code in module_codes:
+            issues.append(_dup((*base, "code"), "module code", module.code))
+        module_codes.add(module.code)
+        for t, task in enumerate(module.tasks):
+            tloc = (*base, "tasks", t)
+            if task.id in task_ids:
+                issues.append(_dup((*tloc, "id"), "task", task.id))
+            task_ids.add(task.id)
+            if task.level not in catalog.levels:
+                defined = ", ".join(catalog.levels)
+                issues.append(
+                    ReferenceIssue(
+                        loc=(*tloc, "level"),
+                        type="unknown_level",
+                        message=f"Unknown level '{task.level}' (defined: {defined})",
+                        ctx={"level": task.level, "defined": defined},
                     )
+                )
     return issues
 
 

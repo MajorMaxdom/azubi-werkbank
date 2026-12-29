@@ -59,6 +59,7 @@ def test_no_trainer_content_in_apprentice_html_demo_workbook(tmp_path):
     add_user(config, "anna", "apprentice")
     add_user(config, "boss", "trainer")
     catalog = load_file(ROOT / "workbooks" / "linux-basics.yaml").catalog
+    first_answer = next(t for t in catalog.all_tasks() if t.id == "lnx01-tree").answers[0].id
     secrets = []
     for tv in build_view(catalog).tasks_by_id.values():
         if tv.task.trainer:
@@ -69,7 +70,7 @@ def test_no_trainer_content_in_apprentice_html_demo_workbook(tmp_path):
     with open_client(config, "anna") as client:
         patch_ok = client.patch(
             "/api/progress/linux-basics/tasks/lnx01-tree",
-            json={"done": True},
+            json={"answers": {first_answer: "x"}, "done": True},
             headers=JSON_HEADERS,
         )
         assert patch_ok.status_code == 200
@@ -88,7 +89,7 @@ def test_no_trainer_content_in_apprentice_html_demo_workbook(tmp_path):
 def test_apprentice_review_display_never_shows_expectations(config):
     with open_client(config, "boss") as trainer:
         anna = second_client(trainer, "anna")
-        patch(anna, f"{API}/tasks/t1", {"done": True})
+        patch(anna, f"{API}/tasks/t1", {"answers": {"a1": "x"}, "done": True})
         patch(trainer, REVIEW, {"status": "redo", "comment": "Bitte Kette ergänzen."})
         html = anna.get("/workbooks/demo").text
     assert "Rückmeldung deines Fachbetreuers" in html
@@ -280,8 +281,8 @@ def test_overview_matrix(config):
     add_user(config, "olaf", "apprentice", name="Olaf Inaktiv")
     with open_client(config, "boss") as trainer:
         anna = second_client(trainer, "anna")
-        patch(anna, f"{API}/tasks/t1", {"done": True})
-        patch(anna, f"{API}/tasks/t2", {"done": True})
+        patch(anna, f"{API}/tasks/t1", {"answers": {"a1": "x"}, "done": True})
+        patch(anna, f"{API}/tasks/t2", {"answers": {"a1": "x"}, "done": True})
         patch(trainer, f"{API}/users/anna/tasks/t2/review", {"status": "redo"})
         trainer.app.state.accounts.set_active("olaf", False)
         html = trainer.get("/admin/overview").text
@@ -303,8 +304,8 @@ def test_meine_azubis(config):
     with open_client(config, "boss") as boss:
         anna = second_client(boss, "anna")
         kai = second_client(boss, "kai")
-        patch(anna, f"{API}/tasks/t1", {"done": True})
-        patch(anna, f"{API}/tasks/t2", {"done": True})
+        patch(anna, f"{API}/tasks/t1", {"answers": {"a1": "x"}, "done": True})
+        patch(anna, f"{API}/tasks/t2", {"answers": {"a1": "x"}, "done": True})
 
         boss_home = boss.get("/").text
         assert "Meine Azubis" in boss_home

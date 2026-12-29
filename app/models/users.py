@@ -9,11 +9,17 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.catalog import Id
 
-Role = Literal["trainer", "apprentice"]
+# coordinator ("Ausbildungskoordinator") administers users and assignments and
+# stands above the Fachbetreuer (trainer); both supervise apprentices.
+Role = Literal["coordinator", "trainer", "apprentice"]
+STAFF_ROLES: tuple[str, ...] = ("coordinator", "trainer")
 
 
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+EMAIL_PATTERN = r"^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$"
 
 
 class Supervision(Strict):
@@ -26,12 +32,17 @@ class Supervision(Strict):
 class User(Strict):
     name: str = Field(min_length=1)
     role: Role
+    email: str | None = Field(None, pattern=EMAIL_PATTERN, max_length=254)
     workbooks: list[Id] | None = None  # None = all workbooks
     active: bool = True
     supervisors: dict[Id, Supervision] = {}
 
+    @property
+    def is_staff(self) -> bool:
+        return self.role in STAFF_ROLES
+
     def may_open(self, workbook_id: str) -> bool:
-        return self.role == "trainer" or self.workbooks is None or workbook_id in self.workbooks
+        return self.is_staff or self.workbooks is None or workbook_id in self.workbooks
 
     def supervisor_for(self, workbook_id: str, task_id: str) -> str | None:
         supervision = self.supervisors.get(workbook_id)

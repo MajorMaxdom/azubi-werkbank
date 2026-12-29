@@ -20,8 +20,8 @@
 #   --no-caddy            with --domain: do not configure Caddy (own reverse proxy)
 #   --port PORT           port of the app (asked; caddy/none: local port, default
 #                         8000 – cert: public HTTPS port, default 443)
-#   --admin USERNAME      username of the first Fachbetreuer       (e.g. mmustermann)
-#   --admin-name "NAME"   display name of the first Fachbetreuer   (e.g. "Max Mustermann")
+#   --admin USERNAME      username of the first coordinator       (e.g. mmustermann)
+#   --admin-name "NAME"   display name of the first coordinator   (e.g. "Max Mustermann")
 #   --timezone ZONE       time zone for dates in the UI            (default Europe/Berlin)
 #   --yes                 never ask, use defaults/options (for automation)
 #
@@ -295,8 +295,8 @@ collect_settings() {
     [[ "$HTTPS_MODE" == cert ]] && choose_certificate
     choose_port
 
-    [[ -n "$ADMIN_NAME" ]] || ask ADMIN_NAME "Name of the first Fachbetreuer" ""
-    [[ -n "$ADMIN_USER" ]] || ask ADMIN_USER "Username of the first Fachbetreuer (a-z, 0-9, -)" "$(suggest_username "$ADMIN_NAME")"
+    [[ -n "$ADMIN_NAME" ]] || ask ADMIN_NAME "Name of the first coordinator" ""
+    [[ -n "$ADMIN_USER" ]] || ask ADMIN_USER "Username of the first coordinator (a-z, 0-9, -)" "$(suggest_username "$ADMIN_NAME")"
     if [[ -n "$ADMIN_USER" ]]; then
         valid_id "$ADMIN_USER" || die "Invalid username '$ADMIN_USER' (only a-z, 0-9 and -)."
         [[ -n "$ADMIN_NAME" ]] || ADMIN_NAME="$ADMIN_USER"
@@ -625,16 +625,16 @@ install_caddy_site() {
 
 create_admin() {
     if [[ -z "$ADMIN_USER" ]]; then
-        warn "No first Fachbetreuer created. Later: werkbank user add <name> --name \"…\" --role trainer"
+        warn "No first coordinator created. Later: werkbank user add <name> --name \"…\" --role coordinator"
         return
     fi
     if "$WRAPPER" user list 2>/dev/null | awk '{print $1}' | grep -qx "$ADMIN_USER"; then
-        ok "Fachbetreuer '$ADMIN_USER' exists already (new invite link: werkbank user reset $ADMIN_USER)"
+        ok "User '$ADMIN_USER' exists already, role unchanged (new invite link: werkbank user reset $ADMIN_USER; change role: werkbank user role $ADMIN_USER coordinator)"
         return
     fi
-    info "Creating the first Fachbetreuer '$ADMIN_USER'"
-    INVITE_LINK="$("$WRAPPER" user add "$ADMIN_USER" --name "$ADMIN_NAME" --role trainer | tail -n 1)"
-    ok "Fachbetreuer created"
+    info "Creating the first coordinator '$ADMIN_USER'"
+    INVITE_LINK="$("$WRAPPER" user add "$ADMIN_USER" --name "$ADMIN_NAME" --role coordinator | tail -n 1)"
+    ok "Coordinator created"
 }
 
 summary() {

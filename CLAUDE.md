@@ -43,7 +43,8 @@ hand-written HTML workbook in **`docs/reference/`** (read-only, never modify).
 - markdown-it-py with raw HTML **disabled**
 - typer (CLI), python-multipart (forms)
 - Dev: pytest, httpx, ruff
-- Packaging: `pyproject.toml`, plain venv. **No Docker. No database.**
+- Packaging: `pyproject.toml`, plain venv. **No database.** Server installs need no Docker; the
+  `Dockerfile` exists only for Kubernetes (since 1.18.0).
 - Frontend: server-rendered HTML + vanilla JavaScript. **No frontend framework,
   no Tailwind, no CSS framework, no build step, no CDN.** Fonts and icons are
   self-hosted under `app/static/`.
@@ -82,6 +83,8 @@ tests/
   app itself (`app/security.py`), identical to the Caddy site.
 - The current user is resolved in exactly one place (auth middleware/dependency).
   Never take the acting username from the URL, query or request body.
+- Roles: coordinator, trainer, apprentice. User administration is for
+  coordinators (trainers only while no coordinator exists).
 - Apprentices may only read/write their own progress. Trainers may read all
   progress but only write `review` and `signoff` data. Both roles may append
   messages to a task's question thread (`comments`); author and role always

@@ -35,6 +35,9 @@ def login(
     next: Annotated[str, Form(max_length=2048)] = "/",
 ):
     login_service = request.app.state.login
+    if "@" in username:
+        # Signing in with the e-mail address instead of the username.
+        username = request.app.state.users.find_by_email(username) or username
     user = login_service.authenticate(username, password, client_ip(request))
     if user is None:
         return render(
@@ -43,7 +46,7 @@ def login(
             status_code=401,
             next=safe_next(next),
             error="auth.login_failed",
-            username=username[:63],
+            username=username[:254],
         )
     start_session(request, username.strip().lower())
     return RedirectResponse(safe_next(next), status_code=303)

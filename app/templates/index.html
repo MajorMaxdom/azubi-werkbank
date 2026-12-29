@@ -1,6 +1,7 @@
 {% extends "page.html" %}
 {% block title %}{{ t('index.title') }}{% endblock %}
 {% block content %}
+{% if identity %}<p class="greeting">{{ t('index.greeting', name=identity.user.name.split()[0] if identity.user.name.split() else identity.user.name) }}</p>{% endif %}
 {% if identity and identity.is_trainer %}
 <h1 class="page-title">{{ t('mine.heading') }}</h1>
 <p class="page-intro">{{ t('mine.intro') }}</p>
@@ -34,6 +35,7 @@
   <li class="card">
     <div class="card-meta">
       {% if wb.meta.brand %}<span class="micro-label">{{ wb.meta.brand }}</span>{% endif %}
+      {% if wb.meta.audience %}<span class="micro-label">{{ wb.meta.audience }}</span>{% endif %}
       <span class="micro-label">{{ t('index.version', version=wb.meta.version) }} · {{ t('index.tasks', count=wb.task_count) }}</span>
     </div>
     <h2 class="card-title"><a href="/workbooks/{{ wb.meta.id }}">{{ wb.meta.title }}</a></h2>

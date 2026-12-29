@@ -33,6 +33,7 @@ from app.auth import (
 from app.config import Config, load_config
 from app.i18n import Translator
 from app.loader import Registry
+from app.mail import Mailer
 from app.progress import CorruptProgress, ProgressStore
 from app.renderer import STATIC_DIR, create_environment, set_display_timezone
 from app.security import SecurityHeadersMiddleware
@@ -93,10 +94,17 @@ def create_app(config: Config | None = None, *, watch: bool = True) -> FastAPI:
     app.state.sessions = sessions
     app.state.login = LoginService(config, accounts, IpRateLimiter())
     app.state.progress = ProgressStore(config.paths.progress)
+    app.state.mailer = Mailer(config)
 
     app.add_middleware(AuthMiddleware)
     app.add_middleware(SecurityHeadersMiddleware, hsts=config.origin.startswith("https://"))
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @app.get("/healthz", include_in_schema=False)
+    def healthz() -> Response:
+        """Liveness/readiness probe; reveals nothing."""
+        return Response("ok", media_type="text/plain")
+
     app.include_router(auth.router)
     app.include_router(account.router)
     app.include_router(pages.router)

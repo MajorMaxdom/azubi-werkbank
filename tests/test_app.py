@@ -5,11 +5,14 @@ import re
 import shutil
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+from starlette.requests import Request
 
 from app.api.admin import localize_error
 from app.api.events import Broadcaster, event_stream
+from app.auth import client_ip
 from app.config import Config, load_config
 from app.i18n import get_translator
 from app.loader import CatalogError, Registry
@@ -463,3 +466,24 @@ def test_product_name_in_titles_and_top_bar(config):
     assert "<title>Arbeitshefte · Azubi-Werkbank</title>" in index
     assert '<a class="brand" href="/">Azubi-Werkbank</a>' in index
     assert "<title>Demo · Azubi-Werkbank</title>" in page
+
+
+def test_healthz_needs_no_login(tmp_path):
+    with open_client(make_config(tmp_path)) as client:
+        assert client.get("/healthz").text == "ok"
+
+
+@pytest.mark.parametrize(
+    ("peer", "forwarded", "expected"),
+    [
+        ("127.0.0.1", "203.0.113.7", "203.0.113.7"),
+        ("10.42.0.5", "203.0.113.7, 10.42.0.9", "203.0.113.7"),
+        ("198.51.100.1", "203.0.113.7", "198.51.100.1"),  # not a trusted proxy
+    ],
+)
+def test_client_ip_only_trusts_configured_proxies(tmp_path, peer, forwarded, expected):
+    config = make_config(tmp_path, trusted_proxies=["127.0.0.1", "10.42.0.0/16"])
+    app = SimpleNamespace(state=SimpleNamespace(config=config))
+    headers = [(b"x-forwarded-for", forwarded.encode())]
+    request = Request({"type": "http", "headers": headers, "client": (peer, 1), "app": app})
+    assert client_ip(request) == expected

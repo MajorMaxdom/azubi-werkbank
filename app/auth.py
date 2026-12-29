@@ -72,7 +72,8 @@ def utcnow() -> datetime:
 
 USERS_HEADER = """\
 # Users of Azubi-Werkbank. Human-editable; the app keeps comments.
-# Roles: trainer (Fachbetreuer) | apprentice. See docs/PLAN.md section 3.
+# Roles: coordinator (Ausbildungskoordinator) | trainer (Fachbetreuer) | apprentice.
+# See docs/PLAN.md section 3.
 """
 
 
@@ -123,6 +124,31 @@ class UserDirectory:
                 seq.fa.set_flow_style()
                 entry["workbooks"] = seq
             users[username] = entry
+
+        self._modify(change)
+
+    def find_by_email(self, email: str) -> str | None:
+        """The username with this address, if exactly one user has it."""
+        wanted = email.strip().lower()
+        found = [n for n, u in self.all().items() if u.email and u.email.lower() == wanted]
+        return found[0] if len(found) == 1 else None
+
+    def set_email(self, username: str, email: str | None) -> None:
+        def change(users: CommentedMap) -> None:
+            if username not in users:
+                raise KeyError(username)
+            if email:
+                users[username]["email"] = email
+            else:
+                users[username].pop("email", None)
+
+        self._modify(change)
+
+    def set_role(self, username: str, role: Role) -> None:
+        def change(users: CommentedMap) -> None:
+            if username not in users:
+                raise KeyError(username)
+            users[username]["role"] = role
 
         self._modify(change)
 
@@ -635,23 +661,32 @@ class IpRateLimiter:
 
 
 def client_ip(request: Request) -> str:
-    """The client IP. X-Forwarded-For is trusted only from the local reverse proxy."""
+    """The client IP. X-Forwarded-For is trusted only from a configured proxy."""
     peer = request.client.host if request.client else ""
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded and _is_loopback(peer):
-        last = forwarded.split(",")[-1].strip()
+    app = request.scope.get("app")
+    proxies = app.state.config.trusted_proxies if app else ["127.0.0.1", "::1"]
+    networks = [ipaddress.ip_network(n) for n in proxies]
+
+    def trusted(address: str) -> bool:
+        if address == "testclient":  # Starlette's TestClient
+            return True
         try:
-            return str(ipaddress.ip_address(last))
+            ip = ipaddress.ip_address(address)
         except ValueError:
-            pass
+            return False
+        return any(ip in network for network in networks)
+
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded and trusted(peer):
+        # Right to left: the first hop that is not one of our proxies is the client.
+        for part in reversed(forwarded.split(",")):
+            try:
+                address = str(ipaddress.ip_address(part.strip()))
+            except ValueError:
+                break
+            if not trusted(address):
+                return address
     return peer or "unknown"
-
-
-def _is_loopback(host: str) -> bool:
-    try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return host == "testclient"
 
 
 class LoginService:
@@ -758,10 +793,26 @@ def suggest_username(full_name: str, existing: Iterable[str]) -> str:
 class Identity:
     username: str
     user: User
+    can_admin: bool = False  # user administration and assignment, see may_admin()
 
     @property
     def is_trainer(self) -> bool:
-        return self.user.role == "trainer"
+        """May review apprentices: Fachbetreuer and Ausbildungskoordinatoren."""
+        return self.user.is_staff
+
+    @property
+    def is_coordinator(self) -> bool:
+        return self.user.role == "coordinator"
+
+
+def may_admin(user: User, users: dict[str, User]) -> bool:
+    """Coordinators administer. As long as no active coordinator exists (e.g. right
+    after an update), Fachbetreuer keep doing it so nobody is locked out."""
+    if user.role == "coordinator":
+        return True
+    return user.role == "trainer" and not any(
+        u.role == "coordinator" and u.active for u in users.values()
+    )
 
 
 class Sessions:
@@ -870,7 +921,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
         ):
             request.state.set_session = "clear"
             return
-        request.state.identity = Identity(username=username, user=user)
+        request.state.identity = Identity(
+            username=username, user=user, can_admin=may_admin(user, state.users.all())
+        )
         if now - payload["last_seen"] >= SESSION_REFRESH_SECONDS:
             value = sessions.encode(username, cred.session_version, payload.get("issued_at", now))
             request.state.set_session = (value, int(sessions.idle.total_seconds()))
@@ -915,6 +968,13 @@ def get_current_user(request: Request) -> Identity:
 def require_trainer(request: Request) -> Identity:
     identity = get_current_user(request)
     if not identity.is_trainer:
+        raise Forbidden
+    return identity
+
+
+def require_admin(request: Request) -> Identity:
+    identity = get_current_user(request)
+    if not identity.can_admin:
         raise Forbidden
     return identity
 

@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: werkbank
+resources:
+  - namespace.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+configMapGenerator:
+  - name: werkbank-config
+    files:
+      - config.yaml
+images:
+  - name: azubi-werkbank
+    newName: registry.example.de/azubi-werkbank
+    newTag: "1.18.0"
