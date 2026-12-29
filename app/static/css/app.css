@@ -1035,6 +1035,11 @@ input[readonly] { color: var(--muted); background: var(--paper); }
 .port-link { display: inline-block; }
 .port-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .port.is-ok { border-color: var(--ink); }
+/* Checked by another Fachbetreuer: same states, different colour. */
+.port.is-foreign { border-color: var(--other); background: color-mix(in srgb, var(--other) 15%, white); }
+.port.is-foreign.is-lit { background: var(--other); }
+.port.is-foreign.is-ok { border-color: var(--ink); }
+.port.is-foreign.is-redo { background: var(--redo); }
 
 /* ---------------------------------------------------------------- editor: image upload */
 

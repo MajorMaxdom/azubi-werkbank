@@ -39,7 +39,8 @@ trainers.
 ## Details
 
 - **Fachbetreuer per task** (optional): says who is in charge of a task, for all
-  apprentices. It is used for "Meine Aufgaben" and does not change what anyone
+  apprentices. It is used for "Meine Aufgaben"; in the overview the others see
+  these tasks in violet and not counted under "Zu prüfen". It does not change what anyone
   may see.
 - **Apprentice without a workbook** sees none.
 - **Workbook with apprentices but nobody entered:** coordinators get a warning

@@ -104,6 +104,8 @@ overview:
   state_done: erledigt, noch nicht geprüft
   state_ok: geprüft – OK
   state_redo: Nacharbeiten
+  state_other: Kontrolle durch anderen FB
+  other: "zuständig: {name}"
   done_at: "(erledigt am {date})"
   no_apprentices: Diesem Heft sind keine aktiven Azubis zugeordnet.
 

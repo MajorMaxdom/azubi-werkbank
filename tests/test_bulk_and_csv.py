@@ -151,6 +151,26 @@ def test_task_supervisors_are_set_per_workbook(config):
         assert "# Netzwerk" in config.paths.users.read_text(encoding="utf-8")
 
 
+def test_overview_marks_tasks_of_another_supervisor(config):
+    """The fixture gives t1 to kai, so it is foreign to boss."""
+    with open_client(config, "boss") as boss:
+        anna = second_client(boss, "anna")
+        anna.patch(
+            "/api/progress/demo/tasks/t1",
+            json={"answers": {"a1": "x"}, "done": True},
+            headers=JSON_HEADERS,
+        )
+        page = boss.get("/admin/overview").text
+        assert 'port port-link is-lit is-foreign" href="/workbooks/demo/users/anna#task-t1"' in page
+        assert "zuständig: Kai Schulz" in page
+        assert '<td class="mono">1</td>' not in page  # nothing for boss to check
+
+        save_tasks(boss, {"task:t1": ""})
+        page = boss.get("/admin/overview").text
+        assert page.count("is-foreign") == 1  # only the legend
+        assert '<td class="mono">1</td>' in page
+
+
 @pytest.mark.parametrize("value", ["ghost", "anna"])
 def test_task_supervisor_must_belong_to_the_workbook(config, value):
     with open_client(config, "boss") as boss:

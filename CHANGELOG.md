@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.4.0] - 2026-12-29
+
+### Changed
+
+- Overview: tasks that have another Fachbetreuer in charge are shown in violet and do
+  not count under „Zu prüfen“.
+
 ## [2.3.0] - 2026-12-29
 
 ### Added
