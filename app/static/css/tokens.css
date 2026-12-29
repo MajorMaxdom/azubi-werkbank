@@ -8,7 +8,7 @@
   --line: #D6DCE3;
   --accent: #1B365D;
   --accent-hover: color-mix(in srgb, var(--accent) 75%, black);
-  --accent-soft: color-mix(in srgb, var(--accent) 10%, white);
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--card));
   --ok: #1F7A4D;
   --redo: #B5541C;
   --other: #6B4FA0;

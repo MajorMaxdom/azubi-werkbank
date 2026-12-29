@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.5.1] - 2026-12-29
+
+### Fixed
+
+- Dark mode: light tinted areas such as the "Rückfrage" badge are dark now.
+
 ## [2.5.0] - 2026-12-29
 
 ### Added

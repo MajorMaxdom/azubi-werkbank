@@ -50,7 +50,7 @@ def test_tokens_match_claude_md_defaults():
     for prop, value in expected.items():
         assert f"{prop}: {value};" in tokens
     assert "--accent-hover: color-mix(in srgb, var(--accent) 75%, black);" in tokens
-    assert "--accent-soft: color-mix(in srgb, var(--accent) 10%, white);" in tokens
+    assert "--accent-soft: color-mix(in srgb, var(--accent) 10%, var(--card));" in tokens
 
 
 @pytest.mark.parametrize("path", TEMPLATES, ids=lambda p: p.name)
