@@ -262,7 +262,11 @@ def test_assign_requires_trainer_csrf_and_origin(config):
 def test_overview_csv_format_and_content(config):
     with open_client(config, "boss") as boss:
         anna = second_client(boss, "anna")
-        anna.patch("/api/progress/demo/tasks/t1", json={"done": True}, headers=JSON_HEADERS)
+        anna.patch(
+            "/api/progress/demo/tasks/t1",
+            json={"answers": {"a1": "x"}, "done": True},
+            headers=JSON_HEADERS,
+        )
         review = {"status": "redo", "comment": '=HYPERLINK("http://evil","x")'}
         boss.patch(
             "/api/progress/demo/users/anna/tasks/t1/review", json=review, headers=JSON_HEADERS
@@ -323,7 +327,11 @@ def test_overview_csv_forbidden_for_apprentices(config):
 def test_my_tasks_csv_matches_view_and_filters(config):
     with open_client(config, "boss") as boss:
         anna = second_client(boss, "anna")
-        anna.patch("/api/progress/demo/tasks/t1", json={"done": True}, headers=JSON_HEADERS)
+        anna.patch(
+            "/api/progress/demo/tasks/t1",
+            json={"answers": {"a1": "x"}, "done": True},
+            headers=JSON_HEADERS,
+        )
         boss.patch(
             "/api/progress/demo/users/anna/tasks/t1/review",
             json={"status": "ok", "comment": "+gut"},

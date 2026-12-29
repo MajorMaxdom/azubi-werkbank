@@ -105,6 +105,23 @@
           "title": "Multiple",
           "type": "boolean"
         },
+        "correct": {
+          "anyOf": [
+            {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "choice: the right option(s), checked automatically. Never shown to apprentices.",
+          "title": "Correct"
+        },
         "monospace": {
           "default": false,
           "description": "Fixed-width font for tables, protocols or command output (text/short).",

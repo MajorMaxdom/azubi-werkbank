@@ -82,7 +82,10 @@ def day_load_text(task_count: int, minutes: int, t: Translator) -> str:
 
 def task_hash(task: Task) -> str:
     """SHA-256 of the normalized task content, excluding trainer-only data."""
-    payload = task.model_dump(mode="json", exclude={"trainer"})
+    # Solutions are left out so that adding them does not mark tasks as changed.
+    payload = task.model_dump(
+        mode="json", exclude={"trainer": True, "answers": {"__all__": {"correct"}}}
+    )
     normalized = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
@@ -383,6 +386,14 @@ def render_static(
 # --------------------------------------------------------------------------- progress state
 
 
+def choice_result(answer, value) -> bool | None:
+    """Whether a choice answer is right; None without solution or without answer."""
+    if not answer.correct or not value:
+        return None
+    given = set(value) if isinstance(value, list) else {value}
+    return given == set(answer.correct)
+
+
 @dataclass
 class ProgressView:
     """A user's saved state as seen by the templates (empty when there is none)."""
@@ -407,6 +418,12 @@ class ProgressView:
         if multi:
             return value if isinstance(value, list) else None
         return value if isinstance(value, str) else None
+
+    def check(self, task_id: str, answer) -> bool | None:
+        """Result of an auto-checked choice; None until the task is marked done."""
+        if not self.is_done(task_id):
+            return None
+        return choice_result(answer, self.answer_for(task_id, answer))
 
     def header(self, field_id: str) -> str:
         return self.progress.header.get(field_id, "") if self.progress else ""

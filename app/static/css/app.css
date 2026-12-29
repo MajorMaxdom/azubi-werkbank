@@ -1233,3 +1233,10 @@ details.thread:not(.has-comments) > summary { color: var(--muted); }
   .is-export .details-body { display: block; }
   .answer-value { break-inside: avoid; }
 }
+
+/* ---------------------------------------------------------------- auto check */
+
+.choice-result { margin: 6px 0 0; font-weight: 600; }
+.choice-result.is-right { color: var(--ok); }
+.choice-result.is-wrong { color: var(--redo); }
+.form-note { margin: 4px 0 0; color: var(--redo); font-size: 14px; }

@@ -29,11 +29,12 @@ from app.progress import (
     InvalidInput,
     all_task_ids,
     find_task,
+    has_content,
     utcnow,
     validate_answers,
     validate_header,
 )
-from app.renderer import german_datetime, task_hash
+from app.renderer import choice_result, german_datetime, task_hash
 
 router = APIRouter(prefix="/api/progress", dependencies=[Depends(verify_json_api)])
 
@@ -122,19 +123,37 @@ async def patch_task(request: Request, workbook_id: str, task_id: str, identity:
         now = utcnow()
         if answers:
             tp.answers.update(answers)
-        if patch.done is not None and patch.done != tp.done:
-            tp.done = patch.done
-            tp.done_at = now if patch.done else None
+        done = tp.done if patch.done is None else patch.done
+        if (answers or patch.done is not None) and not has_content(task, tp.answers):
+            if patch.done:
+                raise InvalidInput("an empty task cannot be marked done")
+            done = False  # emptied again -> no longer done
+        if done != tp.done:
+            tp.done = done
+            tp.done_at = now if done else None
         if answers or patch.done is not None:
             tp.task_hash = current_hash
             tp.updated_at = now
         progress.tasks[task_id] = tp
 
-    progress = request.app.state.progress.update(catalog, identity.username, change)
+    try:
+        progress = request.app.state.progress.update(catalog, identity.username, change)
+    except InvalidInput as exc:
+        return unprocessable(str(exc))
     tp = progress.tasks[task_id]
+    checks = {
+        a.id: choice_result(a, tp.answers.get(a.id)) if tp.done else None
+        for a in task.answers
+        if a.correct
+    }
     return {
         "updated_at": progress.updated_at,
-        "task": {"done": tp.done, "done_at": tp.done_at, "changed": tp.task_hash != current_hash},
+        "task": {
+            "done": tp.done,
+            "done_at": tp.done_at,
+            "changed": tp.task_hash != current_hash,
+            "checks": checks,
+        },
         "progress": summary(catalog, progress),
     }
 

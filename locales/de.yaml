@@ -57,6 +57,12 @@ task:
   hints: Hilfestellung anzeigen
   bonus: Extra, wenn du früher fertig bist
   mark_done: Aufgabe erledigt
+  empty_done: Bitte fülle erst etwas aus, bevor du die Aufgabe als erledigt markierst.
+
+check:
+  right: Richtig
+  wrong: Noch nicht richtig
+  solution: "Richtige Antwort: {answers}"
 
 block:
   note_info: Hinweis
@@ -296,6 +302,9 @@ errors:
   days_and_modules: Entweder „modules“ oder „days“ verwenden, nicht beides.
   blocks_exclusive: "„blocks“ kann nicht zusammen mit {fields} verwendet werden."
   choice_options: Antworttyp „choice“ braucht „options“.
+  correct_type: „correct“ ist nur beim Antworttyp „choice“ erlaubt.
+  correct_unknown: „correct“ muss Einträge aus „options“ nennen.
+  correct_single: Bei Einfachauswahl genau eine richtige Antwort angeben.
   checklist_items: Antworttyp „checklist“ braucht „items“.
   monospace_type: „monospace“ ist nur bei den Antworttypen „text“ und „short“ erlaubt.
   asset_path: "Bildpfad „{src}“ muss innerhalb von workbooks/assets/ liegen."
@@ -456,6 +465,8 @@ editor_ui:
   answer_items: Einträge der Checkliste
   answer_options: Auswahlmöglichkeiten
   answer_multiple: Mehrfachauswahl
+  answer_correct: Richtige Antworten (für die automatische Prüfung)
+  hint_correct: Wortgleich wie in den Auswahlmöglichkeiten, eine pro Zeile. Leer = keine Prüfung. Azubis sehen die Lösung nie.
   blocks: Blöcke
   block_type: Art
   block_type_text: Text

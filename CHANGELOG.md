@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.15.0] - 2026-12-29
+
+### Added
+- Choice answers can carry `correct`; the result (right / not yet right) is
+  shown once the task is marked done. Solutions never reach apprentices.
+
+### Changed
+- A task with answer fields can only be marked done when something is filled
+  in. Emptying all fields removes the tick.
+
 ## [1.14.0] - 2026-12-29
 
 ### Added

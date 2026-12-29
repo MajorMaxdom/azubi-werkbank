@@ -112,6 +112,11 @@
       } else if (response.status >= 500 || response.status === 429) {
         restore(key, entry);
         offline();
+      } else if (response.status === 422 && entry.body.done) {
+        // The answers were emptied meanwhile: save them without the tick.
+        delete entry.body.done;
+        restore(key, entry);
+        send(key);
       } else {
         restore(key, entry);
         fail("error");
@@ -135,6 +140,9 @@
       var task = root.querySelector('[data-task="' + key.slice(5) + '"]');
       var note = task && task.querySelector("[data-changed-note]");
       if (note) note.hidden = true;
+    }
+    if (key.indexOf("task:") === 0 && data && data.task && !pending[key]) {
+      showTaskState(key.slice(5), data.task);
     }
     if (pending[key]) {
       send(key);
@@ -185,6 +193,54 @@
   function updatePort(taskId, done) {
     var port = document.querySelector('[data-port="' + taskId + '"]');
     if (port && !port.classList.contains("is-redo")) port.classList.toggle("is-lit", done);
+  }
+
+  // ------------------------------------------------------------------ done & auto check
+
+  function showTaskState(taskId, state) {
+    var task = root.querySelector('[data-task="' + taskId + '"]');
+    if (!task) return;
+    var box = task.querySelector("[data-done]");
+    if (box && box.checked && !state.done) {
+      box.checked = false;
+      updatePort(taskId, false);
+      localProgress();
+    }
+    Object.keys(state.checks || {}).forEach(function (answerId) {
+      var note = task.querySelector('[data-answer="' + answerId + '"] [data-check]');
+      if (!note) return;
+      var result = state.checks[answerId];
+      note.hidden = result === null;
+      note.textContent = result === null ? "" : note.getAttribute(result ? "data-right" : "data-wrong");
+      note.className = "choice-result" + (result === null ? "" : (result ? " is-right" : " is-wrong"));
+    });
+  }
+
+  function isEmptyTask(task) {
+    var answers = task.querySelectorAll("[data-answer]");
+    return answers.length > 0 && Array.prototype.every.call(answers, function (container) {
+      return !filled(answerValue(container));
+    });
+  }
+
+  function filled(value) {
+    return Array.isArray(value) ? value.some(filled) : String(value).trim() !== "";
+  }
+
+  function emptyNote(task, show) {
+    var note = task.querySelector("[data-empty-note]");
+    if (!show) {
+      if (note) note.remove();
+      return;
+    }
+    if (!note) {
+      note = document.createElement("p");
+      note.className = "form-note";
+      note.setAttribute("data-empty-note", "");
+      note.setAttribute("role", "alert");
+      note.textContent = text("empty-done");
+      task.querySelector(".done-row").after(note);
+    }
   }
 
   // ------------------------------------------------------------------ events
@@ -249,6 +305,12 @@
     var url = base + "/tasks/" + taskId;
     if (el.hasAttribute("data-done")) {
       if (event.type !== "change") return;
+      if (el.checked && isEmptyTask(task)) {
+        el.checked = false;
+        emptyNote(task, true);
+        return;
+      }
+      emptyNote(task, false);
       queue("task:" + taskId, url, { done: el.checked }, 0);
       updatePort(taskId, el.checked);
       localProgress();

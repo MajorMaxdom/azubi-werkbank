@@ -438,7 +438,8 @@
             type === "text" || type === "short" ? field(t("answer_monospace"), ap + ".monospace", "checkbox") : null,
             type === "checklist" ? field(t("answer_items"), ap + ".items", "lines", { rows: 3, hint: t("hint_lines") }) : null,
             type === "choice" ? field(t("answer_options"), ap + ".options", "lines", { rows: 3, hint: t("hint_lines") }) : null,
-            type === "choice" ? field(t("answer_multiple"), ap + ".multiple", "checkbox") : null));
+            type === "choice" ? field(t("answer_multiple"), ap + ".multiple", "checkbox") : null,
+            type === "choice" ? field(t("answer_correct"), ap + ".correct", "lines", { rows: 2, hint: t("hint_correct") }) : null));
       }),
       button("add-answer", tp + ".answers", "+ " + t("add_answer")));
   }

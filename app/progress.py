@@ -183,6 +183,19 @@ def validate_answer(answer: Answer, value: object) -> AnswerValue:
     return value
 
 
+def is_filled(value: object) -> bool:
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, list):
+        return any(is_filled(v) for v in value)
+    return False
+
+
+def has_content(task: Task, answers: dict[str, AnswerValue]) -> bool:
+    """A task with answer fields needs at least one filled field to be done."""
+    return not task.answers or any(is_filled(answers.get(a.id)) for a in task.answers)
+
+
 def validate_answers(task: Task, answers: dict[str, object]) -> dict[str, AnswerValue]:
     by_id = {a.id: a for a in task.answers}
     clean: dict[str, AnswerValue] = {}

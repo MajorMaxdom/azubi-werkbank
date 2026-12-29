@@ -12,6 +12,11 @@
     </label>
     {% endfor %}
   </fieldset>
+  {% if answer.correct %}
+  {% set result = pv.check(task.id, answer) %}
+  <p class="choice-result{% if result is not none %} {{ 'is-right' if result else 'is-wrong' }}{% endif %}" data-check data-right="{{ t('check.right') }}" data-wrong="{{ t('check.wrong') }}" role="status"{% if result is none %} hidden{% endif %}>{% if result is not none %}{{ t('check.right') if result else t('check.wrong') }}{% endif %}</p>
+  {% if is_trainer %}<p class="field-hint">{{ t('check.solution', answers=answer.correct | join(', ')) }}</p>{% endif %}
+  {% endif %}
   {% elif export %}
   {% if answer.label %}<span class="micro-label">{{ answer.label }}</span>{% endif %}
   <div class="answer-value{% if answer.monospace %} is-mono{% endif %}{% if not value %} is-empty{% endif %}">{{ (value | de_date if answer.type == 'date' else value) if value else t('export.no_answer') }}</div>

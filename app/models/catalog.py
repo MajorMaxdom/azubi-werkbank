@@ -170,6 +170,8 @@ class Answer(Strict):
     """Options (required for choice)."""
     multiple: bool = False
     """choice: allow several options (checkboxes instead of radio buttons)."""
+    correct: list[NonEmpty] | None = None
+    """choice: the right option(s), checked automatically. Never shown to apprentices."""
     monospace: bool = False
     """Fixed-width font for tables, protocols or command output (text/short)."""
 
@@ -181,6 +183,17 @@ class Answer(Strict):
             )
         if self.type == "choice" and not self.options:
             raise PydanticCustomError("choice_options", "Answer type 'choice' needs 'options'")
+        if self.correct is not None:
+            if self.type != "choice":
+                raise PydanticCustomError("correct_type", "'correct' is only allowed for choice")
+            if any(option not in (self.options or []) for option in self.correct):
+                raise PydanticCustomError(
+                    "correct_unknown", "'correct' must name entries of 'options'"
+                )
+            if not self.multiple and len(self.correct) != 1:
+                raise PydanticCustomError(
+                    "correct_single", "Single choice needs exactly one 'correct'"
+                )
         if self.type == "checklist" and not self.items:
             raise PydanticCustomError("checklist_items", "Answer type 'checklist' needs 'items'")
         return self

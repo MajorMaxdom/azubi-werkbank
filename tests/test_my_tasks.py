@@ -28,7 +28,9 @@ def config(tmp_path):
 def test_apprentice_sees_all_tasks_with_status_and_supervisor(config):
     with open_client(config, "boss") as boss:
         anna = second_client(boss, "anna")
-        anna.patch(f"{API}/tasks/t1", json={"done": True}, headers=JSON_HEADERS)
+        anna.patch(
+            f"{API}/tasks/t1", json={"answers": {"a1": "x"}, "done": True}, headers=JSON_HEADERS
+        )
         review = {"status": "redo", "comment": "Bitte ergänzen"}
         boss.patch(f"{API}/users/anna/tasks/t1/review", json=review, headers=JSON_HEADERS)
         html = anna.get("/my-tasks").text
@@ -48,8 +50,12 @@ def test_trainer_sees_only_own_responsibilities(config):
     with open_client(config, "boss") as boss:
         anna = second_client(boss, "anna")
         kai = second_client(boss, "kai")
-        anna.patch(f"{API}/tasks/t1", json={"done": True}, headers=JSON_HEADERS)
-        anna.patch(f"{API}/tasks/t2", json={"done": True}, headers=JSON_HEADERS)
+        anna.patch(
+            f"{API}/tasks/t1", json={"answers": {"a1": "x"}, "done": True}, headers=JSON_HEADERS
+        )
+        anna.patch(
+            f"{API}/tasks/t2", json={"answers": {"a1": "x"}, "done": True}, headers=JSON_HEADERS
+        )
 
         boss_html = boss.get("/my-tasks").text
         assert "Anna Azubi · Demo" in boss_html
@@ -75,8 +81,12 @@ def test_status_filters(config):
     with open_client(config, "boss") as boss:
         anna = second_client(boss, "anna")
         kai = second_client(boss, "kai")
-        anna.patch(f"{API}/tasks/t1", json={"done": True}, headers=JSON_HEADERS)
-        anna.patch(f"{API}/tasks/t2", json={"done": True}, headers=JSON_HEADERS)
+        anna.patch(
+            f"{API}/tasks/t1", json={"answers": {"a1": "x"}, "done": True}, headers=JSON_HEADERS
+        )
+        anna.patch(
+            f"{API}/tasks/t2", json={"answers": {"a1": "x"}, "done": True}, headers=JSON_HEADERS
+        )
         boss.patch(f"{API}/users/anna/tasks/t1/review", json={"status": "ok"}, headers=JSON_HEADERS)
         kai.patch(
             f"{API}/users/anna/tasks/t2/review", json={"status": "redo"}, headers=JSON_HEADERS
@@ -101,7 +111,9 @@ def test_status_filters(config):
 def test_apprentice_supervisor_filter(config):
     with open_client(config, "boss") as boss:
         anna = second_client(boss, "anna")
-        anna.patch(f"{API}/tasks/t2", json={"done": True}, headers=JSON_HEADERS)
+        anna.patch(
+            f"{API}/tasks/t2", json={"answers": {"a1": "x"}, "done": True}, headers=JSON_HEADERS
+        )
         html = anna.get("/my-tasks").text
         # Two Fachbetreuer involved -> filter is shown.
         assert 'aria-label="Fachbetreuer"' in html

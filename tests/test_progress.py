@@ -1,12 +1,23 @@
 from __future__ import annotations
 
+import copy
 import json
 import stat
 import threading
 
 import pytest
 
-from tests.conftest import BASE_URL, add_user, make_config, open_client, second_client
+from app.models.catalog import Catalog
+from app.renderer import task_hash
+from tests.conftest import (
+    BASE_URL,
+    MINIMAL,
+    add_user,
+    make_config,
+    open_client,
+    second_client,
+    task_of,
+)
 
 CATALOG = """\
 schema_version: 1
@@ -113,7 +124,7 @@ def test_save_answers_done_and_header_then_reload(config):
 
 def test_undone_clears_done_at(config):
     with open_client(config, "anna") as client:
-        patch(client, f"{API}/tasks/t2", {"done": True})
+        patch(client, f"{API}/tasks/t2", {"answers": {"a1": "x"}, "done": True})
         assert stored(config)["tasks"]["t2"]["done_at"]
         patch(client, f"{API}/tasks/t2", {"done": False})
     assert stored(config)["tasks"]["t2"]["done"] is False
@@ -122,7 +133,7 @@ def test_undone_clears_done_at(config):
 
 def test_start_page_shows_own_progress(config):
     with open_client(config, "anna") as client:
-        patch(client, f"{API}/tasks/t1", {"done": True})
+        patch(client, f"{API}/tasks/t1", {"answers": {"a1": "x"}, "done": True})
         assert "1 von 2 erledigt" in client.get("/").text
 
 
@@ -363,7 +374,7 @@ def test_orphaned_answers_are_kept(config):
         path.write_text(without_t2, encoding="utf-8")
         client.app.state.registry.apply_changes({path})
         assert patch(client, f"{API}/tasks/t2", {"done": False}).status_code == 422
-        r = patch(client, f"{API}/tasks/t1", {"done": True})
+        r = patch(client, f"{API}/tasks/t1", {"answers": {"a1": "x"}, "done": True})
         assert r.json()["progress"] == {"done": 1, "total": 1}  # orphan not counted
         html = client.get("/workbooks/demo").text
         assert "bleibt" not in html
@@ -375,7 +386,10 @@ def test_corrupt_progress_file_is_not_overwritten(config):
     target.parent.mkdir(parents=True)
     target.write_text("{broken", encoding="utf-8")
     with open_client(config, "anna") as client:
-        assert patch(client, f"{API}/tasks/t1", {"done": True}).status_code == 500
+        assert (
+            patch(client, f"{API}/tasks/t1", {"answers": {"a1": "x"}, "done": True}).status_code
+            == 500
+        )
         page = client.get("/workbooks/demo")
         assert page.status_code == 500
         assert "Es wurde nichts überschrieben" in page.text
@@ -397,3 +411,40 @@ def test_saved_values_that_no_longer_fit_the_answer_type_are_not_rendered(config
     # and the old list must not show up as "['Kette']" in the new text field.
     assert 'name="a-t1-a1" value="Aussteller">' in html
     assert "[&#39;Kette&#39;]" not in html and "['Kette']" not in html
+
+
+# ------------------------------------------------------------- empty tasks & auto check
+
+
+def test_empty_task_cannot_be_done_and_choice_is_checked(tmp_path):
+    data = copy.deepcopy(MINIMAL)
+    data["days"][0]["modules"][0]["tasks"][0]["answers"].append(
+        {"id": "pick", "type": "choice", "options": ["Alpha", "LOESUNG"], "correct": ["LOESUNG"]}
+    )
+    config = make_config(tmp_path)
+    (config.paths.workbooks / "demo.json").write_text(json.dumps(data), encoding="utf-8")
+    add_user(config, "azubi")
+    headers = {"Origin": "https://testserver", "X-Workbook": "1"}
+    url = "/api/progress/demo/tasks/t1"
+    with open_client(config, "azubi") as client:
+
+        def patch(body):
+            return client.patch(url, json=body, headers=headers)
+
+        assert patch({"done": True}).status_code == 422
+        assert patch({"answers": {"a1": "   "}, "done": True}).status_code == 422
+        state = patch({"answers": {"pick": "Alpha"}}).json()["task"]
+        assert state["checks"] == {"pick": None}  # not before the task is done
+        assert patch({"done": True}).json()["task"]["checks"] == {"pick": False}
+        assert patch({"answers": {"pick": "LOESUNG"}}).json()["task"]["checks"] == {"pick": True}
+        page = client.get("/workbooks/demo").text
+        assert "Richtig" in page and "Richtige Antwort:" not in page
+        assert patch({"answers": {"pick": ""}}).json()["task"]["done"] is False
+
+
+def test_solutions_do_not_change_the_task_hash(catalog_data):
+    task = task_of(catalog_data)
+    task["answers"] = [{"id": "c", "type": "choice", "options": ["a", "b"]}]
+    before = task_hash(Catalog.model_validate(catalog_data).all_tasks()[0])
+    task["answers"][0]["correct"] = ["a"]
+    assert task_hash(Catalog.model_validate(catalog_data).all_tasks()[0]) == before
