@@ -37,12 +37,16 @@ Screenshots: add images to docs/screenshots/ and reference them here, e.g.
 ## Features
 
 **For apprentices**
+- Fill-in tables, image uploads, auto-checked choice questions
 - Clean worksheet layout with collapsible hints and bonus tasks, progress bar
   and per-module progress LEDs
 - Autosave with status indicator and offline retry
 - Feedback and questions per task; "Meine Aufgaben" lists every task with its
   status and Fachbetreuer
 - Own data export (ZIP) and password change
+
+**Roles:** Ausbildungskoordinatoren (administration) → Fachbetreuer (content
+and review) → apprentices.
 
 **For Fachbetreuer (trainers)**
 - Review view per apprentice with expectations ("Das sollte drinstehen"),
@@ -51,6 +55,9 @@ Screenshots: add images to docs/screenshots/ and reference them here, e.g.
   filters (to review, OK, Nacharbeiten, by Fachbetreuer), CSV export
 - Fachbetreuer per apprentice workbook with per-task overrides, also in bulk
   for many apprentices at once
+- Optional e-mail notifications (handed in, questions, reminders)
+
+**For Ausbildungskoordinatoren**
 - User management with invite links, deactivation and GDPR deletion
 
 **For workbook authors**
@@ -86,7 +93,8 @@ Caddy with an automatic certificate, HTTPS with an own — e.g. wildcard —
 certificate, or only locally), the domain, the port and the first
 Fachbetreuer, sets up everything (system user, service, Caddy) and prints the
 invite link. It is safe to run again and leaves an existing Caddy setup with
-other sites intact. `sudo ./deploy/uninstall.sh` removes it again (data is
+other sites intact. Kubernetes: [`deploy/KUBERNETES.md`](deploy/KUBERNETES.md).
+`sudo ./deploy/uninstall.sh` removes it again (data is
 kept unless you pass `--purge-data`). Manual steps, backups and updates:
 [`deploy/README.md`](deploy/README.md).
 
@@ -130,7 +138,7 @@ ships in [`workbooks/linux-basics.yaml`](workbooks/linux-basics.yaml).
 ```sh
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
-.venv/bin/werkbank user add mmustermann --name "Max Mustermann" --role trainer   # prints an invite link
+.venv/bin/werkbank user add mmustermann --name "Max Mustermann" --role coordinator   # prints an invite link
 .venv/bin/werkbank serve                                        # http://127.0.0.1:8000
 .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/pytest
 ```

@@ -49,7 +49,7 @@
     </div>
     <div class="field">
       <label class="micro-label" for="new-id">{{ t('editor.new_id') }}</label>
-      <input id="new-id" name="id" type="text" class="mono-input" value="{{ form.id }}" pattern="[a-z0-9][a-z0-9-]{0,62}" autocapitalize="none" spellcheck="false" required>
+      <input id="new-id" name="id" type="text" class="mono-input" value="{{ form.id }}" pattern="[a-z0-9][a-z0-9\-]{0,62}" autocapitalize="none" spellcheck="false" required>
       <p class="field-hint">{{ t('editor.new_id_hint') }}</p>
     </div>
   </div>

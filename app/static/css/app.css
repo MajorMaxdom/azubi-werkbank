@@ -480,6 +480,7 @@ details > summary:hover { color: var(--accent-hover); }
 .option input { accent-color: var(--accent); }
 
 input[type="text"],
+input[type="email"],
 input[type="date"],
 textarea,
 select {
@@ -793,7 +794,8 @@ details.overrides .table-wrap { margin: 0; padding: 0 12px 12px; }
 .copy-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .copy-row input { flex: 1 1 280px; width: auto; }
 .create-user { margin-top: 32px; }
-.data-table .actions { white-space: nowrap; }
+.data-table .actions { min-width: 200px; }
+.data-table .actions .button { margin-bottom: 4px; }
 .data-table .actions form + form { margin-left: 4px; }
 .supervision { margin-top: 4px; font-size: 12px; color: var(--muted); }
 .status-active { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, white); }
@@ -1257,8 +1259,8 @@ details.thread:not(.has-comments) > summary { color: var(--muted); }
 .greeting { margin: 0 0 6px; color: var(--muted); font-weight: 600; }
 .submit-box { margin-top: 32px; }
 .submit-status { margin: 10px 0 0; font-weight: 600; }
-.email-form { display: flex; gap: 4px; }
-.email-form input { min-width: 170px; }
+.email-form { display: flex; gap: 4px; margin-top: 6px; }
+.email-form input { width: 100%; min-width: 120px; padding: 4px 8px; font-size: 13px; }
 .preview-dialog { width: min(820px, calc(100vw - 24px)); max-height: 90vh; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); }
 .preview-dialog form { text-align: right; margin-bottom: 8px; }
 .is-export .submit-box { display: none; }

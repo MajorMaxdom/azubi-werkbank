@@ -99,6 +99,12 @@ def create_app(config: Config | None = None, *, watch: bool = True) -> FastAPI:
     app.add_middleware(AuthMiddleware)
     app.add_middleware(SecurityHeadersMiddleware, hsts=config.origin.startswith("https://"))
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @app.get("/healthz", include_in_schema=False)
+    def healthz() -> Response:
+        """Liveness/readiness probe; reveals nothing."""
+        return Response("ok", media_type="text/plain")
+
     app.include_router(auth.router)
     app.include_router(account.router)
     app.include_router(pages.router)

@@ -14,13 +14,14 @@ is written in German.
 Fachbetreuer can create and edit workbooks without touching YAML: **Editor**
 in the top bar (`/admin/editor`).
 
-- **New workbook**: title + id, either blank (one day, one module, one task to
+- **New workbook**: title + id, either blank (one module, one task to
   start from) or as a copy of an existing workbook.
-- **Editing**: metadata, header fields, colours, levels, and the tree of days,
+- **Editing**: metadata, header fields, colours, levels, and the tree of
   modules and tasks. Every item can be added, moved up/down and removed; a
   task opens into a form with all fields (fixed layout or free blocks,
   answer fields, hints, bonus, "Das sollte drinstehen", notes) and a
-  **Vorschau** button that renders it exactly as Fachbetreuer see it.
+  **Vorschau** button that renders it exactly as Fachbetreuer see it (also in
+  the fixed top bar, for the task you last worked on).
 - **Images**: an `image` block has a picker with the images already stored
   for this workbook, a thumbnail of the current `src`, and an upload field
   (**Hochladen**). Uploads go to `workbooks/assets/<workbook-id>/` and set
@@ -56,7 +57,7 @@ writing YAML directly.
 
 ```sh
 cp docs/workbook-template.yaml workbooks/my-topic.yaml   # in production: /var/lib/werkbank/workbooks/
-# edit: workbook.id, title, levels, days ...
+# edit: workbook.id, title, levels, modules ...
 werkbank validate workbooks/my-topic.yaml                 # exit code 1 on errors
 werkbank render workbooks/my-topic.yaml -o preview.html   # offline preview incl. trainer area
 ```
@@ -72,29 +73,29 @@ server — handy for drafts.
 schema_version: 1
 workbook:        # metadata: id, version, title, intro, header fields, colours ...
 levels:          # difficulty levels, referenced by tasks
-days:            # days -> modules -> tasks
-  - id: day-1
+modules:         # modules -> tasks
+  - code: CRT-01
     title: ...
-    modules:
-      - code: CRT-01
+    tasks:
+      - id: sys01-boot
         title: ...
-        tasks:
-          - id: sys01-boot
-            title: ...
-            level: understand
-            duration: 45m
-            requirement: ...
-            answers: [...]
+        level: understand
+        duration: 45m
+        requirement: ...
+        answers: [...]
 ```
 
-- **Days** become the coloured banners and the quick navigation. Their load
-  ("3 Aufgaben · ~2,5 h") is calculated from the task durations.
-  `optional: true` marks a voluntary day (e.g. a final project, `nav_tag: OPT`).
 - **Modules** are the cards with code, title, learning objective and one port
-  LED per task.
-- **Tasks** are numbered automatically as `<day>.<position within the day>`;
-  set `number: "4.1"` to number them differently (e.g. per module). Quote
-  numbers, otherwise YAML reads `4.1` as a decimal.
+  LED per task. They also form the quick navigation. Apprentices plan their
+  time themselves.
+- **Tasks** are numbered automatically as `<module>.<position within the module>`;
+  set `number: "4.1"` to number them differently. Quote numbers, otherwise YAML
+  reads `4.1` as a decimal.
+- **`workbook.audience`** (e.g. `1. Lehrjahr`) is shown in lists.
+  **`workbook.owner`** (a username) names the Fachbetreuer responsible for the
+  content; then only they and coordinators can edit it in the browser.
+- **Older format:** modules grouped under `days:` still load and show day
+  banners. The editor can dissolve them ("Tage auflösen").
 
 ## IDs — the one rule that matters
 
@@ -135,7 +136,14 @@ Free layout — `blocks` replaces `requirement`, `snippet`, `steps` and
 | `short` | one line | `placeholder`, `monospace` |
 | `date` | date picker | — |
 | `checklist` | checkboxes | `items` (required) |
-| `choice` | radio buttons, or checkboxes with `multiple: true` | `options` (required) |
+| `choice` | radio buttons, or checkboxes with `multiple: true` | `options` (required), `correct` |
+| `table` | table the apprentice fills in, rows can be added | `columns` (required), `rows` |
+| `image` | upload of up to 5 images (PNG, JPEG, GIF, WebP, 5 MB) | — |
+
+`correct` lists the right option(s), written exactly as in `options`. The
+apprentice sees "Richtig" / "Noch nicht richtig" once the task is marked done,
+never the solution. A task with answer fields can only be marked done when at
+least one of them is filled in.
 
 Use `monospace: true` for tables, protocols and command output. Placeholders
 may span several lines (use a `|-` block) to show the expected structure,

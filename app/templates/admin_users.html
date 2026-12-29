@@ -27,9 +27,8 @@
     <thead>
       <tr>
         <th scope="col">{{ t('admin.users.username') }}</th>
-        <th scope="col">{{ t('admin.users.name') }}</th>
+        <th scope="col">{{ t('admin.users.name') }} · {{ t('admin.users.email') }}</th>
         <th scope="col">{{ t('admin.users.role') }}</th>
-        <th scope="col">{{ t('admin.users.email') }}</th>
         <th scope="col">{{ t('admin.users.workbooks') }}</th>
         <th scope="col">{{ t('admin.users.status') }}</th>
         <th scope="col">{{ t('admin.users.actions') }}</th>
@@ -39,15 +38,15 @@
       {% for row in rows %}
       <tr>
         <td class="mono">{% if row.user.role == 'apprentice' %}<a href="/admin/users/{{ row.username }}">{{ row.username }}</a>{% else %}{{ row.username }}{% endif %}</td>
-        <td>{{ row.user.name }}</td>
-        <td>{% if row.user.role == 'coordinator' %}{{ t('admin.users.role_coordinator') }}{% elif row.user.role == 'trainer' %}{{ t('admin.users.role_trainer') }}{% else %}{{ t('admin.users.role_apprentice') }}{% endif %}</td>
         <td>
+          {{ row.user.name }}
           <form method="post" action="/admin/users/{{ row.username }}/email" class="email-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="email" name="email" value="{{ row.user.email or '' }}" aria-label="{{ t('admin.users.email') }} ({{ row.username }})">
             <button type="submit" class="button button-quiet">{{ t('admin.users.save') }}</button>
           </form>
         </td>
+        <td>{% if row.user.role == 'coordinator' %}{{ t('admin.users.role_coordinator') }}{% elif row.user.role == 'trainer' %}{{ t('admin.users.role_trainer') }}{% else %}{{ t('admin.users.role_apprentice') }}{% endif %}</td>
         <td class="mono">
           {% if row.user.is_staff or row.user.workbooks is none %}{{ t('admin.users.all_workbooks') }}{% else %}{{ row.user.workbooks | join(', ') or t('admin.users.no_workbooks') }}{% endif %}
           {% for wid, sup in row.user.supervisors.items() %}
@@ -89,7 +88,7 @@
       </tr>
       {% if row.warnings %}
       <tr class="row-detail">
-        <td colspan="7">
+        <td colspan="6">
           <ul class="issue-list">
             {% for warning in row.warnings %}<li class="issue issue-warning"><span>{{ warning }}</span></li>{% endfor %}
           </ul>
@@ -97,7 +96,7 @@
       </tr>
       {% endif %}
       {% else %}
-      <tr><td colspan="7" class="empty">{{ t('admin.users.empty') }}</td></tr>
+      <tr><td colspan="6" class="empty">{{ t('admin.users.empty') }}</td></tr>
       {% endfor %}
     </tbody>
   </table>

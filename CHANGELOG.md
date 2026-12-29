@@ -4,6 +4,17 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.18.0] - 2026-12-29
+
+### Added
+- Container image (`Dockerfile`) and Kubernetes manifests (`deploy/k8s/`,
+  guide `deploy/KUBERNETES.md`), `/healthz`.
+- Config `trusted_proxies`, so the client address is correct behind an ingress.
+
+### Fixed
+- "Neues Arbeitsheft": the id field's input pattern was rejected by current
+  browsers.
+
 ## [1.17.0] - 2026-12-29
 
 ### Added

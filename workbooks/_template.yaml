@@ -27,6 +27,9 @@ workbook:
   title: "Arbeitsheft: Beispielthema"   # (required) main heading
   subtitle: "Fachinformatik Systemintegration · 1. Lehrjahr"
   brand: "AZUBI-WERKBANK // HEFT"       # short label in the top bar
+  audience: "1. Lehrjahr"               # who it is for, shown in lists
+  # owner: mmustermann                  # responsible Fachbetreuer (username); then only
+  #                                     # they and coordinators edit it in the browser
   description: >                        # one or two sentences for the start page
     Kurzbeschreibung des Hefts für die Übersichtsseite.
   intro: |                              # (markdown) intro box below the header
@@ -168,6 +171,18 @@ modules:
               - systemd
               - bash
               - grub
+            correct:                # optional: checked automatically, never shown
+              - systemd             # to apprentices (exactly one unless multiple)
+
+          - id: services
+            type: table             # apprentices fill in the cells, can add rows
+            label: "Deine Dienste:"
+            columns: [Dienst, Port]
+            rows: 3                 # empty rows at first (default 3)
+
+          - id: sketch
+            type: image             # image upload, e.g. an architecture sketch
+            label: "Skizze:"
 
           - id: last-boot
             type: date              # date picker

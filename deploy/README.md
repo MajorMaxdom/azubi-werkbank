@@ -27,9 +27,9 @@ sudo ./deploy/install.sh
 
 It asks for the data directory (default `/var/lib/werkbank`), how the site is
 reached, the domain, the port of the web server (ports in use are rejected)
-and the first Fachbetreuer, then installs packages, the system user, the venv,
+and the first coordinator, then installs packages, the system user, the venv,
 the config, the systemd service and the `werkbank` command, and prints the
-invite link of the first Fachbetreuer. The three ways to reach the site:
+invite link of the first coordinator. The three ways to reach the site:
 
 1. **HTTPS via Caddy** (default) — Caddy in front, automatic Let's Encrypt
    certificate. The app listens on a local port (default 8000).
@@ -214,11 +214,11 @@ sudo systemctl reload caddy
 Open `https://<your-domain>/` — you should see the login page with a valid
 certificate.
 
-## 8. First Fachbetreuer
+## 8. First Ausbildungskoordinator
 
 ```sh
 sudo -u werkbank WERKBANK_CONFIG=/etc/werkbank/config.yaml \
-  /opt/werkbank/.venv/bin/werkbank user add mmustermann --name "Max Mustermann" --role trainer
+  /opt/werkbank/.venv/bin/werkbank user add mmustermann --name "Max Mustermann" --role coordinator
 ```
 
 Open the printed invite link, set a password (at least 12 characters) and
@@ -229,6 +229,16 @@ sessions end). A convenient alias for admins:
 ```sh
 alias werkbank='sudo -u werkbank WERKBANK_CONFIG=/etc/werkbank/config.yaml /opt/werkbank/.venv/bin/werkbank'
 ```
+
+Coordinators administer users and assignments. Existing installs without one:
+Fachbetreuer keep those rights until the first coordinator exists
+(`werkbank user role <username> coordinator`).
+
+E-mail notifications are optional: set `smtp_host`, `mail_from` and, if
+needed, `smtp_user` and `smtp_password_file` in the config (readable by the
+service user), then restart the service.
+
+For Kubernetes see [`KUBERNETES.md`](KUBERNETES.md).
 
 ## 9. Backups
 

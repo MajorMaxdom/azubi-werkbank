@@ -421,6 +421,29 @@ Provide `config.example.yaml`; `config.yaml` is git-ignored, as are
 
 ---
 
+## 8a. Changes after 1.12.0 (team feedback, 2026-12-29)
+
+These replace the statements above where they differ.
+
+- **Roles:** `coordinator` > `trainer` > `apprentice`. Coordinators administer
+  users and assignments and may review like trainers. While no active
+  coordinator exists, trainers keep the administration.
+- **Structure:** catalogs list `modules`; `days` is still accepted. Numbers are
+  `<module>.<task>`.
+- **Answers:** new types `table` and `image` (uploads under
+  `progress/<workbook>/uploads/<user>/`, served to owner and staff only).
+  `choice` may define `correct`, never sent to apprentices and not part of the
+  task hash. `done` needs at least one filled answer field.
+- **Workbook keys:** `audience`, `owner` (only owner and coordinators edit).
+- **Users:** optional `email` (also usable to sign in). Optional SMTP
+  notifications without any answer content.
+- **Hand in:** `POST /api/progress/{workbook_id}/submit` mails the responsible
+  Fachbetreuer about newly finished tasks.
+- **Deployment:** additionally a container image and Kubernetes manifests, one
+  replica; `trusted_proxies`, `/healthz`.
+
+---
+
 ## 9. Phases
 
 Each phase ends with: ruff clean, tests green, version bump, CHANGELOG entry,

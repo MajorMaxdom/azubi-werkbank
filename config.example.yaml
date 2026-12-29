@@ -46,3 +46,5 @@ smtp_security: starttls   # starttls | tls | none
 smtp_user: null
 smtp_password_file: null  # or environment variable WERKBANK_SMTP_PASSWORD
 mail_from: null           # e.g. werkbank@example.de
+# Reverse proxies whose X-Forwarded-For is believed (addresses or networks).
+trusted_proxies: ["127.0.0.1", "::1"]

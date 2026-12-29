@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import os
 from pathlib import Path
 from typing import Literal
@@ -40,6 +41,9 @@ class Config(BaseModel):
     login_lockout_minutes: int = Field(15, ge=1)
     invite_valid_hours: int = Field(72, ge=1)
     auth_mode: Literal["local"] = "local"  # reserved: "header" (Caddy forward_auth) later
+    # Reverse proxies whose X-Forwarded-For is believed (addresses or networks).
+    # Add the pod network of the ingress controller when running in Kubernetes.
+    trusted_proxies: list[str] = ["127.0.0.1", "::1"]
     # Secure cookies with the __Host- prefix. Only disable for plain-HTTP testing.
     secure_cookies: bool = True
     # Time zone for dates and times shown in the UI, CSV and exports.
@@ -62,6 +66,13 @@ class Config(BaseModel):
         if (self.tls_cert is None) != (self.tls_key is None):
             raise ValueError("tls_cert and tls_key must be set together")
         return self
+
+    @field_validator("trusted_proxies")
+    @classmethod
+    def _networks(cls, values: list[str]) -> list[str]:
+        for value in values:
+            ipaddress.ip_network(value)  # raises ValueError on typos
+        return values
 
     @field_validator("timezone")
     @classmethod

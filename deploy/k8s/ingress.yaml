@@ -1,0 +1,23 @@
+# TLS ends here. Either let cert-manager issue the certificate (annotation) or
+# create the secret "werkbank-tls" from your own certificate (KUBERNETES.md).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: werkbank
+  annotations:
+    # cert-manager.io/cluster-issuer: letsencrypt
+    nginx.ingress.kubernetes.io/proxy-body-size: 6m  # image uploads (5 MB)
+spec:
+  tls:
+    - hosts: [werkbank.example.de]
+      secretName: werkbank-tls
+  rules:
+    - host: werkbank.example.de
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: werkbank
+                port: {name: http}

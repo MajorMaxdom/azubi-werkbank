@@ -661,23 +661,32 @@ class IpRateLimiter:
 
 
 def client_ip(request: Request) -> str:
-    """The client IP. X-Forwarded-For is trusted only from the local reverse proxy."""
+    """The client IP. X-Forwarded-For is trusted only from a configured proxy."""
     peer = request.client.host if request.client else ""
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded and _is_loopback(peer):
-        last = forwarded.split(",")[-1].strip()
+    app = request.scope.get("app")
+    proxies = app.state.config.trusted_proxies if app else ["127.0.0.1", "::1"]
+    networks = [ipaddress.ip_network(n) for n in proxies]
+
+    def trusted(address: str) -> bool:
+        if address == "testclient":  # Starlette's TestClient
+            return True
         try:
-            return str(ipaddress.ip_address(last))
+            ip = ipaddress.ip_address(address)
         except ValueError:
-            pass
+            return False
+        return any(ip in network for network in networks)
+
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded and trusted(peer):
+        # Right to left: the first hop that is not one of our proxies is the client.
+        for part in reversed(forwarded.split(",")):
+            try:
+                address = str(ipaddress.ip_address(part.strip()))
+            except ValueError:
+                break
+            if not trusted(address):
+                return address
     return peer or "unknown"
-
-
-def _is_loopback(host: str) -> bool:
-    try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return host == "testclient"
 
 
 class LoginService:
