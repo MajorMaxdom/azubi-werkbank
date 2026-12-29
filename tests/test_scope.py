@@ -47,12 +47,31 @@ def _setup(tmp_path):
     return config
 
 
-def test_assigned_trainer_sees_all_apprentices_of_the_workbook(tmp_path):
-    # "other" has the workbook but no Fachbetreuer: still visible to "fach".
+def test_supervising_one_apprentice_shows_only_that_one(tmp_path):
     with open_client(_setup(tmp_path), "fach") as client:
         for url in PAGES:
+            expected = 404 if url.endswith("/users/other") else 200
+            assert client.get(url).status_code == expected, url
+        for url in ("/admin/overview", "/admin/overview.csv", "/my-tasks?scope=all"):
+            text = client.get(url).text
+            assert "azubi" in text.lower() and "/users/other" not in text, url
+            assert "Other" not in text, url
+        response = client.patch(
+            f"/api/progress/{WID}/users/other/signoff",
+            json={"signed": True},
+            headers={**ORIGIN, "X-Workbook": "1"},
+        )
+        assert response.status_code == 404
+
+
+def test_assigned_trainer_sees_all_apprentices_of_the_workbook(tmp_path):
+    config = _setup(tmp_path)
+    users = UserDirectory(config.paths.users)
+    users.load()
+    users.set_manages("fremd", [WID])
+    with open_client(config, "fremd") as client:
+        for url in PAGES:
             assert client.get(url).status_code == 200, url
-        assert f"/workbooks/{WID}/users/other" in client.get("/admin/overview").text
 
 
 def test_other_trainer_sees_nothing_of_it(tmp_path):

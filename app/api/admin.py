@@ -11,7 +11,7 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from app.access import may_view, may_view_entry
+from app.access import may_view, may_view_apprentice, may_view_entry
 from app.api.account import data_zip_response
 from app.api.common import render
 from app.api.pages import task_rows
@@ -634,6 +634,8 @@ def overview_sections(request: Request) -> list[OverviewSection]:
         for username, user in sorted(users.items(), key=lambda item: item[1].name.lower()):
             if user.role != "apprentice" or not user.active or not user.may_open(wid):
                 continue
+            if not may_view_apprentice(request, identity, wid, username):
+                continue
             progress = store.load(wid, username)
             modules = []
             for day in view.days:
@@ -702,6 +704,8 @@ def overview_csv(request: Request, workbook: str | None = None) -> Response:
         if view is None:
             continue
         for username, user in _active_apprentices(request, wid):
+            if not may_view_apprentice(request, identity, wid, username):
+                continue
             progress = store.load(wid, username)
             for row in task_rows(request, view, progress, username, user, review_link=True):
                 rows.append(row.csv_values())

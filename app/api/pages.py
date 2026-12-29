@@ -12,7 +12,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 
-from app.access import may_view
+from app.access import may_view, may_view_apprentice
 from app.api.common import render
 from app.auth import Forbidden, Identity, get_current_user
 from app.csv_export import build_csv, csv_response
@@ -156,6 +156,8 @@ def review(request: Request, workbook_id: str, username: str, identity: CurrentU
     user = request.app.state.users.get(username) if _ID_RE.fullmatch(username) else None
     if user is None or user.role != "apprentice" or not user.may_open(workbook_id):
         raise HTTPException(status_code=404)
+    if not may_view_apprentice(request, identity, workbook_id, username):
+        raise HTTPException(status_code=404)
     progress = request.app.state.progress.load(workbook_id, username)
     names = display_names(request)
     supervisors = {}
@@ -202,8 +204,8 @@ def upload(
     request: Request, workbook_id: str, username: str, name: str, identity: CurrentUser
 ) -> FileResponse:
     """An image from an answer: only for its owner and for staff."""
-    allowed = username == identity.username or (
-        identity.is_trainer and may_view(request, identity, workbook_id)
+    allowed = username == identity.username or may_view_apprentice(
+        request, identity, workbook_id, username
     )
     if not (
         allowed
@@ -242,6 +244,8 @@ def export(request: Request, workbook_id: str, identity: CurrentUser, user: str 
             raise Forbidden
         target = users.get(user) if _ID_RE.fullmatch(user) else None
         if target is None or target.role != "apprentice" or not target.may_open(workbook_id):
+            raise HTTPException(status_code=404)
+        if not may_view_apprentice(request, identity, workbook_id, user):
             raise HTTPException(status_code=404)
         username, display = user, target.name
     elif identity.is_trainer:
@@ -461,7 +465,7 @@ def _trainer_groups(request: Request, identity: Identity, everyone: bool) -> lis
         if user.role != "apprentice" or not user.active:
             continue
         for wid in registry.catalogs():
-            visible = user.may_open(wid) and may_view(request, identity, wid)
+            visible = user.may_open(wid) and may_view_apprentice(request, identity, wid, username)
             view = registry.view(wid) if visible else None
             if view is None:
                 continue

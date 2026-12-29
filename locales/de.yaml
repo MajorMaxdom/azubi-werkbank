@@ -194,7 +194,7 @@ index:
 admin:
   trainer_books:
     title: "Hefte zuordnen: {name}"
-    intro: Diese Hefte sieht und bearbeitet der Fachbetreuer, auch wenn noch kein Azubi darin ist. Zusätzlich sieht er Hefte, für die er fachlich verantwortlich ist oder in denen er Azubis betreut.
+    intro: Diese Hefte sieht und bearbeitet der Fachbetreuer, auch wenn noch kein Azubi darin ist. Zusätzlich sieht er Hefte, für die er fachlich verantwortlich ist. Betreut er nur einzelne Azubis eines Hefts, sieht er darin nur diese.
   users:
     title: Nutzer
     heading: Nutzerverwaltung
