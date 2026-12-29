@@ -71,7 +71,7 @@ def test_save_keeps_comments_and_updates_registry(config):
         data["workbook"]["subtitle"] = ""  # empty optional values are dropped
         response = put(boss, data, loaded["base_hash"])
         assert response.status_code == 200, response.text
-        assert response.json()["version"] == "1.2.0"
+        assert response.json()["version"] == "1.2.1"  # content changed
         assert "Neuer Titel" in boss.get("/workbooks/demo").text  # registry reloaded
         assert response.json()["base_hash"] == load(boss)["base_hash"]
     text = path.read_text(encoding="utf-8")
@@ -81,6 +81,42 @@ def test_save_keeps_comments_and_updates_registry(config):
     assert "hints: |\n              Zeile 1\n              Zeile 2\n" in text
     assert "subtitle" not in text
     assert "{id: a1, label: Text}" in text  # untouched flow style survives
+
+
+def test_saving_changes_raises_the_patch_version(config):
+    with open_client(config, "boss") as boss:
+        loaded = load(boss)
+        data = loaded["data"]
+        start = data["workbook"]["version"]
+        major, minor, patch = start.split(".")
+
+        unchanged = put(boss, data, loaded["base_hash"]).json()
+        assert unchanged["version"] == start
+
+        data["workbook"]["title"] = "Neuer Titel"
+        changed = put(boss, data, unchanged["base_hash"]).json()
+        assert changed["version"] == f"{major}.{minor}.{int(patch) + 1}"
+        assert load(boss)["data"]["workbook"]["version"] == changed["version"]
+
+        data["workbook"]["version"] = "7.0.0"
+        data["workbook"]["title"] = "Umbau"
+        assert put(boss, data, changed["base_hash"]).json()["version"] == "7.0.0"
+
+
+def test_bonus_gets_an_optional_text_field(config):
+    with open_client(config, "boss") as boss:
+        loaded = load(boss)
+        task = loaded["data"]["days"][0]["modules"][0]["tasks"][0]
+        task["bonus"] = "Und was noch?"
+        assert put(boss, loaded["data"], loaded["base_hash"]).status_code == 200
+    with open_client(config, "anna") as anna:
+        assert 'data-answer="bonus-answer"' in anna.get("/workbooks/demo").text
+        url = f"/api/progress/demo/tasks/{task['id']}"
+        saved = anna.patch(url, json={"answers": {"bonus-answer": "Mehr"}}, headers=WRITE)
+        assert saved.status_code == 200, saved.text
+        # the bonus alone does not make the task done
+        assert anna.patch(url, json={"done": True}, headers=WRITE).status_code != 200
+        assert ">Mehr</textarea>" in anna.get("/workbooks/demo").text
 
 
 def test_validation_errors_have_paths_and_german_messages(config):

@@ -119,7 +119,7 @@ Fixed layout — rendered in this order:
 | `hints` | collapsible "Hilfestellung anzeigen" (Markdown) |
 | `answers` | input fields (see below) |
 | done checkbox | always present |
-| `bonus` | collapsible "Extra, wenn du früher fertig bist" (Markdown) |
+| `bonus` | collapsible "Extra, wenn du früher fertig bist" (Markdown), with an optional text field |
 | `trainer` | only for Fachbetreuer (see below) |
 
 Free layout — `blocks` replaces `requirement`, `snippet`, `steps` and
@@ -216,8 +216,10 @@ before publishing. Fonts, spacing and layout are not configurable.
 - **Removed tasks or answer fields**: saved answers are kept and shown to
   Fachbetreuer under "Verwaiste Antworten" in the review view; they are no
   longer counted in the progress.
-- Bump `workbook.version` (semantic versioning) for every published change:
-  patch for typos, minor for new or reworded tasks, major for restructuring.
+- `workbook.version` (semantic versioning): the editor raises the patch number
+  on every save that changes the content. Raise minor (new or reworded tasks)
+  or major (restructuring) by hand; a typed version is kept as it is. When you
+  edit the file directly, bump it yourself.
 
 ## Editor setup (VS Code)
 

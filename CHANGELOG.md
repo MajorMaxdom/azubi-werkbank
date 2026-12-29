@@ -4,6 +4,20 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] - 2026-12-29
+
+### Added
+
+- Tasks with an extra get an optional text field for its answer. It does not
+  count as content when ticking off the task.
+
+## [2.1.0] - 2026-12-29
+
+### Changed
+
+- The editor raises a workbook's patch version when a save changes its
+  content. A version typed in by the author is kept.
+
 ## [2.0.0] - 2026-12-29
 
 ### Changed
