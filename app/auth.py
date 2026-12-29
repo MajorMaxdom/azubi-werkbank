@@ -402,10 +402,15 @@ def load_or_create_secret(data_dir: Path) -> bytes:
 
 _hasher = PasswordHasher()  # argon2id with library defaults
 _dummy_hash: str | None = None
+# Each argon2 run takes 64 MiB. Without a bound, parallel login attempts (no
+# account needed) could use gigabytes.
+MAX_PARALLEL_HASHES = 3
+_hash_slots = threading.BoundedSemaphore(MAX_PARALLEL_HASHES)
 
 
 def hash_password(password: str) -> str:
-    return _hasher.hash(password)
+    with _hash_slots:
+        return _hasher.hash(password)
 
 
 def verify_password(password_hash: str | None, password: str) -> bool:
@@ -413,13 +418,14 @@ def verify_password(password_hash: str | None, password: str) -> bool:
     global _dummy_hash
     if password_hash is None:
         if _dummy_hash is None:
-            _dummy_hash = _hasher.hash(secrets.token_urlsafe(16))
+            _dummy_hash = hash_password(secrets.token_urlsafe(16))
         password_hash = _dummy_hash
         result = False
     else:
         result = True
     try:
-        _hasher.verify(password_hash, password[:MAX_PASSWORD_LENGTH])
+        with _hash_slots:
+            _hasher.verify(password_hash, password[:MAX_PASSWORD_LENGTH])
     except (VerificationError, InvalidHashError):
         return False
     return result

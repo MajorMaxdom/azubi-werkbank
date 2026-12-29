@@ -8,11 +8,47 @@
 - One persistent volume holds everything worth keeping. Back it up. Prefer block
   storage; `flock` and file watching are unreliable on some network file systems.
 
-## Install
+## Test on one machine without a registry (k3s)
+
+Kubernetes only needs to get the image from somewhere. On a single node you can
+import it directly. On a fresh Debian or Ubuntu VM (about 2 CPUs, 4 GB), as root:
 
 ```sh
-docker build -t registry.example.de/azubi-werkbank:1.18.0 .
-docker push registry.example.de/azubi-werkbank:1.18.0
+apt update && apt install -y curl git docker.io openssl
+curl -sfL https://get.k3s.io | sh -
+
+git clone https://github.com/MajorMaxdom/azubi-werkbank && cd azubi-werkbank
+docker build -t azubi-werkbank:2.5.2 .
+docker save azubi-werkbank:2.5.2 | k3s ctr images import -
+
+sed -i 's#newName: .*#newName: azubi-werkbank#' deploy/k8s/kustomization.yaml
+sed -i 's/werkbank.example.de/werkbank.test/g' deploy/k8s/config.yaml deploy/k8s/ingress.yaml
+
+openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=werkbank.test \
+  -addext "subjectAltName=DNS:werkbank.test" -keyout /root/wb.key -out /root/wb.crt
+k3s kubectl apply -f deploy/k8s/namespace.yaml
+k3s kubectl -n werkbank create secret tls werkbank-tls --cert=/root/wb.crt --key=/root/wb.key
+k3s kubectl apply -k deploy/k8s
+k3s kubectl -n werkbank rollout status deploy/werkbank
+k3s kubectl -n werkbank exec deploy/werkbank -- \
+  werkbank user add admin --name "Test Admin" --role coordinator
+```
+
+On your own computer add `<IP of the VM> werkbank.test` to `/etc/hosts` and open
+the printed invite link. The certificate warning is expected. k3s uses Traefik,
+which ignores the nginx annotation in `ingress.yaml`.
+
+If something fails: `k3s kubectl -n werkbank get pods` and
+`k3s kubectl -n werkbank logs deploy/werkbank`.
+
+After an update, build and import the new image, set `newTag` and apply again.
+With several nodes every node needs the image; use a registry then.
+
+## Install with a registry
+
+```sh
+docker build -t registry.example.de/azubi-werkbank:2.5.2 .
+docker push registry.example.de/azubi-werkbank:2.5.2
 ```
 
 In `deploy/k8s/` adjust the image name (`kustomization.yaml`), host name
@@ -29,6 +65,9 @@ The command prints the invite link for the first Ausbildungskoordinator.
 `trusted_proxies` must contain the network the ingress controller connects from.
 Otherwise every user appears with the same address and 20 failed logins block
 everyone for 15 minutes.
+
+The app keeps invite tokens out of its own log. If you switch on access logging
+in the ingress controller, its log contains them.
 
 ## Certificates
 

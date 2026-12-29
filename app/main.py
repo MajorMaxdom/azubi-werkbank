@@ -15,6 +15,7 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app import logfilter
 from app.api import account, admin, auth, editor, events, pages, progress
 from app.api.common import render, wants_html
 from app.auth import (
@@ -32,6 +33,7 @@ from app.auth import (
 )
 from app.config import Config, load_config
 from app.i18n import Translator
+from app.limits import BodyLimitMiddleware
 from app.loader import Registry
 from app.mail import Mailer
 from app.migrate import migrate_users
@@ -72,6 +74,7 @@ def create_app(config: Config | None = None, *, watch: bool = True) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        logfilter.install()  # here: uvicorn has configured its loggers by now
         broadcaster.bind(asyncio.get_running_loop())
         registry.load_all()
         users.load()
@@ -108,6 +111,7 @@ def create_app(config: Config | None = None, *, watch: bool = True) -> FastAPI:
     app.state.mailer = Mailer(config)
 
     app.add_middleware(AuthMiddleware)
+    app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(SecurityHeadersMiddleware, hsts=config.origin.startswith("https://"))
     app.mount("/static", RevalidatedStaticFiles(directory=STATIC_DIR), name="static")
     app.state.user_notices = {}

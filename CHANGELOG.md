@@ -4,6 +4,17 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.5.2] - 2026-12-29
+
+### Security
+
+- At most three password hashes run at once, so parallel login attempts cannot
+  exhaust the memory.
+- Request bodies are limited before they are parsed (64 KiB for login and
+  invite forms).
+- Invite tokens are masked in the access log (app and Caddy site).
+- A failed login by e-mail address no longer shows the username.
+
 ## [2.5.1] - 2026-12-29
 
 ### Fixed
