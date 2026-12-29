@@ -156,8 +156,8 @@ class Level(Strict):
 class Answer(Strict):
     id: Id
     """Unique within the task; the answer is stored under it."""
-    type: Literal["text", "short", "checklist", "choice", "date"] = "text"
-    """text (multi-line) | short (one line) | checklist | choice | date"""
+    type: Literal["text", "short", "checklist", "choice", "date", "table", "image"] = "text"
+    """text (multi-line) | short (one line) | checklist | choice | date | table | image (upload)"""
     label: str | None = None
     """Label shown above the input."""
     placeholder: str | None = None
@@ -168,6 +168,10 @@ class Answer(Strict):
     """Checkbox items (required for checklist)."""
     options: list[NonEmpty] | None = None
     """Options (required for choice)."""
+    columns: list[NonEmpty] | None = None
+    """Column headings (required for table)."""
+    rows: PositiveInt | None = Field(None, le=50)
+    """table: number of empty rows shown at first (default 3)."""
     multiple: bool = False
     """choice: allow several options (checkboxes instead of radio buttons)."""
     correct: list[NonEmpty] | None = None
@@ -183,6 +187,8 @@ class Answer(Strict):
             )
         if self.type == "choice" and not self.options:
             raise PydanticCustomError("choice_options", "Answer type 'choice' needs 'options'")
+        if self.type == "table" and not self.columns:
+            raise PydanticCustomError("table_columns", "Answer type 'table' needs 'columns'")
         if self.correct is not None:
             if self.type != "choice":
                 raise PydanticCustomError("correct_type", "'correct' is only allowed for choice")

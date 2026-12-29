@@ -19,12 +19,15 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError
 
+from app.api.common import UploadRejected, single_upload
 from app.auth import Identity, get_current_user, is_valid_username, verify_json_api
+from app.editor import MAX_ASSET_BYTES
 from app.models.catalog import Catalog, HeaderField
 from app.models.progress import Comment, Progress, Review, Signoff, TaskProgress
 from app.progress import (
     MAX_ANSWER_CHARS,
     MAX_COMMENT_CHARS,
+    MAX_IMAGES_PER_ANSWER,
     MAX_REQUEST_BYTES,
     InvalidInput,
     all_task_ids,
@@ -156,6 +159,96 @@ async def patch_task(request: Request, workbook_id: str, task_id: str, identity:
         },
         "progress": summary(catalog, progress),
     }
+
+
+# --------------------------------------------------------------------------- image answers
+
+
+def image_answer(catalog: Catalog, task_id: str, answer_id: str):
+    task = find_task(catalog, task_id)
+    answer = next((a for a in task.answers if a.id == answer_id), None) if task else None
+    if answer is None or answer.type != "image":
+        raise HTTPException(status_code=404)
+    return task
+
+
+def change_images(request: Request, catalog, task, username: str, answer_id: str, edit) -> dict:
+    """Apply ``edit`` to the file name list of one image answer and save."""
+    current_hash = task_hash(task)
+
+    def change(progress: Progress) -> None:
+        tp = progress.tasks.get(task.id) or TaskProgress()
+        old = tp.answers.get(answer_id)
+        names = [n for n in old if isinstance(n, str)] if isinstance(old, list) else []
+        tp.answers[answer_id] = edit(names)
+        if tp.done and not has_content(task, tp.answers):
+            tp.done, tp.done_at = False, None
+        tp.task_hash = current_hash
+        tp.updated_at = utcnow()
+        progress.tasks[task.id] = tp
+
+    progress = request.app.state.progress.update(catalog, username, change)
+    tp = progress.tasks[task.id]
+    base = f"/workbooks/{progress.workbook}/uploads/{username}"
+    return {
+        "updated_at": progress.updated_at,
+        "images": [{"name": n, "url": f"{base}/{n}"} for n in tp.answers[answer_id]],
+        "task": {"done": tp.done, "done_at": tp.done_at, "changed": False},
+        "progress": summary(catalog, progress),
+    }
+
+
+@router.post("/{workbook_id}/tasks/{task_id}/answers/{answer_id}/images")
+async def upload_image(
+    request: Request, workbook_id: str, task_id: str, answer_id: str, identity: CurrentUser
+):
+    catalog = apprentice_catalog(request, workbook_id, identity)
+    task = image_answer(catalog, task_id, answer_id)
+    try:
+        async with single_upload(request, MAX_ASSET_BYTES) as upload:
+            data = upload.file.read(MAX_ASSET_BYTES + 1)
+    except UploadRejected as exc:
+        return JSONResponse({"error": exc.error}, status_code=exc.status_code)
+    if len(data) > MAX_ASSET_BYTES:
+        return JSONResponse({"error": "too_large"}, status_code=413)
+    store = request.app.state.progress
+    try:
+        name = store.store_upload(workbook_id, identity.username, data)
+    except InvalidInput:
+        return JSONResponse({"error": "unsupported_type"}, status_code=415)
+
+    def append(names: list[str]) -> list[str]:
+        if len(names) >= MAX_IMAGES_PER_ANSWER:
+            raise InvalidInput("too_many")
+        return [*names, name]
+
+    try:
+        return change_images(request, catalog, task, identity.username, answer_id, append)
+    except InvalidInput as exc:
+        store.delete_upload(workbook_id, identity.username, name)
+        return unprocessable(str(exc))
+
+
+@router.post("/{workbook_id}/tasks/{task_id}/answers/{answer_id}/images/{name}/delete")
+def delete_image(
+    request: Request,
+    workbook_id: str,
+    task_id: str,
+    answer_id: str,
+    name: str,
+    identity: CurrentUser,
+):
+    catalog = apprentice_catalog(request, workbook_id, identity)
+    task = image_answer(catalog, task_id, answer_id)
+
+    def drop(names: list[str]) -> list[str]:
+        if name not in names:
+            raise HTTPException(status_code=404)
+        return [n for n in names if n != name]
+
+    result = change_images(request, catalog, task, identity.username, answer_id, drop)
+    request.app.state.progress.delete_upload(workbook_id, identity.username, name)
+    return result
 
 
 # --------------------------------------------------------------------------- Fachbetreuer

@@ -17,6 +17,37 @@
   <p class="choice-result{% if result is not none %} {{ 'is-right' if result else 'is-wrong' }}{% endif %}" data-check data-right="{{ t('check.right') }}" data-wrong="{{ t('check.wrong') }}" role="status"{% if result is none %} hidden{% endif %}>{% if result is not none %}{{ t('check.right') if result else t('check.wrong') }}{% endif %}</p>
   {% if is_trainer %}<p class="field-hint">{{ t('check.solution', answers=answer.correct | join(', ')) }}</p>{% endif %}
   {% endif %}
+  {% elif answer.type == 'table' %}
+  {% if answer.label %}<span class="micro-label">{{ answer.label }}</span>{% endif %}
+  <div class="table-wrap">
+    <table class="data-table answer-table" aria-label="{{ answer.label or t('a11y.answer_for', number=tv.number, title=task.title) }}">
+      <thead><tr>{% for column in answer.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for row in pv.table_rows(task.id, answer) %}
+        <tr data-row>{% for cell in row %}<td>{% if export %}{{ cell }}{% else %}<input type="text" value="{{ cell }}" maxlength="2000" aria-label="{{ answer.columns[loop.index0] }}, {{ loop.index }}"{% if locked %} disabled{% endif %}>{% endif %}</td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if not export and not locked %}<button type="button" class="button button-quiet" data-add-row>{{ t('upload.add_row') }}</button>{% endif %}
+  {% elif answer.type == 'image' %}
+  {% if answer.label %}<span class="micro-label">{{ answer.label }}</span>{% endif %}
+  {% set names_ = pv.answer_for(task.id, answer) or [] %}
+  <ul class="upload-list" data-uploads>
+    {% for name in names_ %}
+    <li data-name="{{ name }}">
+      <a href="{{ pv.image_url(name) }}" target="_blank" rel="noopener"><img src="{{ pv.image_url(name) }}" alt="{{ t('upload.image', n=loop.index) }}"></a>
+      {% if not export and not locked %}<button type="button" class="button button-quiet" data-delete-image>{{ t('upload.delete') }}</button>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if export and not names_ %}<p class="answer-value is-empty">{{ t('export.no_answer') }}</p>{% endif %}
+  {% if not export and not locked %}
+  <label class="micro-label" for="{{ fid }}">{{ t('upload.add') }}</label>
+  <input id="{{ fid }}" type="file" accept="image/png,image/jpeg,image/gif,image/webp" data-upload data-url="/api/progress/{{ wb.meta.id }}/tasks/{{ task.id }}/answers/{{ answer.id }}/images" data-text-delete="{{ t('upload.delete') }}" data-text-image="{{ t('upload.image', n='{n}') }}" data-text-too-large="{{ t('upload.too_large') }}" data-text-wrong-type="{{ t('upload.wrong_type') }}" data-text-too-many="{{ t('upload.too_many') }}" data-text-failed="{{ t('upload.failed') }}">
+  <p class="field-hint">{{ t('upload.hint') }}</p>
+  <p class="form-note" data-upload-status role="alert" hidden></p>
+  {% endif %}
   {% elif export %}
   {% if answer.label %}<span class="micro-label">{{ answer.label }}</span>{% endif %}
   <div class="answer-value{% if answer.monospace %} is-mono{% endif %}{% if not value %} is-empty{% endif %}">{{ (value | de_date if answer.type == 'date' else value) if value else t('export.no_answer') }}</div>

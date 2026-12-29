@@ -22,7 +22,7 @@
   var MAX_ASSET_BYTES = 5 * 1024 * 1024;
 
   var LEVEL_COLORS = ["blue", "ochre", "green", "grey", "red"];
-  var ANSWER_TYPES = ["text", "short", "checklist", "choice", "date"];
+  var ANSWER_TYPES = ["text", "short", "checklist", "choice", "date", "table", "image"];
   var HEADER_TYPES = ["short", "text", "date"];
   var BLOCK_TYPES = ["text", "table", "snippet", "steps", "questions", "image", "note"];
   var COLOR_KEYS = ["paper", "card", "ink", "muted", "line", "accent", "accent_hover",
@@ -438,6 +438,8 @@
             type === "text" || type === "short" ? field(t("answer_monospace"), ap + ".monospace", "checkbox") : null,
             type === "checklist" ? field(t("answer_items"), ap + ".items", "lines", { rows: 3, hint: t("hint_lines") }) : null,
             type === "choice" ? field(t("answer_options"), ap + ".options", "lines", { rows: 3, hint: t("hint_lines") }) : null,
+            type === "table" ? field(t("answer_columns"), ap + ".columns", "lines", { rows: 3, hint: t("hint_lines") }) : null,
+            type === "table" ? field(t("answer_rows"), ap + ".rows", "number") : null,
             type === "choice" ? field(t("answer_multiple"), ap + ".multiple", "checkbox") : null,
             type === "choice" ? field(t("answer_correct"), ap + ".correct", "lines", { rows: 2, hint: t("hint_correct") }) : null));
       }),

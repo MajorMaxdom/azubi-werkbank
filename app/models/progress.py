@@ -7,7 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-AnswerValue = str | list[str]
+# str: text/short/date/choice; list: checklist, choice, image file names; list of rows: table
+AnswerValue = str | list[str] | list[list[str]]
 
 
 class Lenient(BaseModel):

@@ -59,6 +59,17 @@ task:
   mark_done: Aufgabe erledigt
   empty_done: Bitte fülle erst etwas aus, bevor du die Aufgabe als erledigt markierst.
 
+upload:
+  add: Bild hinzufügen
+  add_row: Zeile hinzufügen
+  image: "Bild {n}"
+  delete: Bild entfernen
+  hint: PNG, JPEG, GIF oder WebP, höchstens 5 MB pro Bild und 5 Bilder pro Feld.
+  too_large: Die Datei ist zu groß (höchstens 5 MB).
+  wrong_type: Dieses Dateiformat ist nicht erlaubt.
+  too_many: Mehr als 5 Bilder sind hier nicht möglich.
+  failed: Hochladen fehlgeschlagen. Bitte versuche es noch einmal.
+
 check:
   right: Richtig
   wrong: Noch nicht richtig
@@ -302,6 +313,7 @@ errors:
   days_and_modules: Entweder „modules“ oder „days“ verwenden, nicht beides.
   blocks_exclusive: "„blocks“ kann nicht zusammen mit {fields} verwendet werden."
   choice_options: Antworttyp „choice“ braucht „options“.
+  table_columns: Antworttyp „table“ braucht „columns“.
   correct_type: „correct“ ist nur beim Antworttyp „choice“ erlaubt.
   correct_unknown: „correct“ muss Einträge aus „options“ nennen.
   correct_single: Bei Einfachauswahl genau eine richtige Antwort angeben.
@@ -458,6 +470,10 @@ editor_ui:
   answer_type_checklist: Checkliste
   answer_type_choice: Auswahl
   answer_type_date: Datum
+  answer_type_table: Tabelle
+  answer_type_image: Bild-Upload
+  answer_columns: Spaltenüberschriften
+  answer_rows: Anzahl leerer Zeilen
   answer_label: Beschriftung
   answer_placeholder: Platzhalter
   answer_height: Mindesthöhe (px)

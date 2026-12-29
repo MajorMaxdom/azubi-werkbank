@@ -49,6 +49,16 @@
 
   function answerValue(container) {
     var type = container.getAttribute("data-type");
+    if (type === "table") {
+      return Array.prototype.map.call(container.querySelectorAll("tr[data-row]"), function (row) {
+        return Array.prototype.map.call(row.querySelectorAll("input"), function (i) { return i.value; });
+      });
+    }
+    if (type === "image") {
+      return Array.prototype.map.call(container.querySelectorAll("[data-name]"), function (li) {
+        return li.getAttribute("data-name");
+      });
+    }
     var inputs = container.querySelectorAll("input");
     if (type === "checklist" || (type === "choice" && container.hasAttribute("data-multiple"))) {
       return Array.prototype.filter.call(inputs, function (i) { return i.checked; })
@@ -243,6 +253,90 @@
     }
   }
 
+  // ------------------------------------------------------------------ image answers
+
+  function uploadNote(input, key) {
+    var note = input.parentNode.querySelector("[data-upload-status]");
+    note.hidden = !key;
+    note.textContent = key ? input.getAttribute("data-text-" + key) : "";
+  }
+
+  function showImages(input, data) {
+    var list = input.parentNode.querySelector("[data-uploads]");
+    list.textContent = "";
+    data.images.forEach(function (image, index) {
+      var item = document.createElement("li");
+      item.setAttribute("data-name", image.name);
+      var link = document.createElement("a");
+      link.href = image.url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      var img = document.createElement("img");
+      img.src = image.url;
+      img.alt = input.getAttribute("data-text-image").replace("{n}", index + 1);
+      link.appendChild(img);
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "button button-quiet";
+      button.setAttribute("data-delete-image", "");
+      button.textContent = input.getAttribute("data-text-delete");
+      item.appendChild(link);
+      item.appendChild(button);
+      list.appendChild(item);
+    });
+    updateProgress(data.progress.done, data.progress.total);
+    showTaskState(input.closest("[data-task]").getAttribute("data-task"), data.task);
+    setStatus("saved");
+  }
+
+  function imageRequest(input, url, body) {
+    uploadNote(input, null);
+    setStatus("saving");
+    fetch(url, { method: "POST", credentials: "same-origin", headers: { "X-Workbook": "1" }, body: body })
+      .then(function (response) {
+        if (response.ok) return response.json().then(function (data) { showImages(input, data); });
+        setStatus(null);
+        if (response.status === 401) fail("logged-out");
+        else uploadNote(input, response.status === 413 ? "too-large" : response.status === 415 ? "wrong-type" :
+          response.status === 422 ? "too-many" : "failed");
+      }, function () {
+        setStatus(null);
+        uploadNote(input, "failed");
+      });
+  }
+
+  root.addEventListener("change", function (event) {
+    var input = event.target;
+    if (!input.hasAttribute("data-upload") || !input.files[0]) return;
+    var form = new FormData();
+    form.append("file", input.files[0], input.files[0].name);
+    imageRequest(input, input.getAttribute("data-url"), form);
+    input.value = "";
+  });
+
+  root.addEventListener("click", function (event) {
+    var remove = event.target.closest("[data-delete-image]");
+    if (remove) {
+      var input = remove.closest("[data-answer]").querySelector("[data-upload]");
+      var name = remove.closest("[data-name]").getAttribute("data-name");
+      imageRequest(input, input.getAttribute("data-url") + "/" + name + "/delete");
+      return;
+    }
+    var add = event.target.closest("[data-add-row]");
+    if (add) {
+      var rows = add.closest("[data-answer]").querySelectorAll("tr[data-row]");
+      if (rows.length >= 50) return;
+      var last = rows[rows.length - 1];
+      var row = last.cloneNode(true);
+      row.querySelectorAll("input").forEach(function (i) {
+        i.value = "";
+        i.setAttribute("aria-label", i.getAttribute("aria-label").replace(/\d+$/, rows.length + 1));
+      });
+      last.parentNode.appendChild(row);
+      row.querySelector("input").focus();
+    }
+  });
+
   // ------------------------------------------------------------------ events
 
   var reviewUser = root.getAttribute("data-review-user");
@@ -317,7 +411,7 @@
       return;
     }
     var container = el.closest("[data-answer]");
-    if (!container) return;
+    if (!container || container.getAttribute("data-type") === "image") return;
     var isChoice = el.type === "checkbox" || el.type === "radio";
     if (isChoice && event.type !== "change") return;
     var answers = {};

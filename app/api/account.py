@@ -58,8 +58,12 @@ def build_data_zip(request: Request, username: str, now: datetime) -> bytes:
                 progress=progress,
                 export=ExportInfo(name=user.name, username=username, exported_at=now),
                 view=view,
+                uploads_dir=state.progress.upload_dir(workbook_id, username),
             )
             archive.writestr(f"html/{workbook_id}.html", html)
+            uploads = state.progress.upload_dir(workbook_id, username)
+            for image in sorted(uploads.glob("*")) if uploads.is_dir() else []:
+                archive.writestr(f"uploads/{workbook_id}/{image.name}", image.read_bytes())
     return buffer.getvalue()
 
 

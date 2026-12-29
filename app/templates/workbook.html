@@ -122,7 +122,7 @@
     <dl>
       {% for task_id, answer_id, value in review.orphans %}
       <dt class="mono">{{ task_id }} · {{ answer_id }}</dt>
-      <dd>{{ value | join(', ') if value is not string else value }}</dd>
+      <dd>{{ value | answer_text }}</dd>
       {% endfor %}
     </dl>
   </section>

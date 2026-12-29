@@ -11,6 +11,8 @@ import contextlib
 import json
 import logging
 import re
+import secrets
+import shutil
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -18,15 +20,21 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from app.files import atomic_write, ensure_private_dir, locked
+from app.images import detect_image_type
 from app.models.catalog import ID_PATTERN, Answer, Catalog, HeaderField, Task
 from app.models.progress import AnswerValue, Progress
+from app.renderer import UPLOAD_NAME_RE
 
 log = logging.getLogger(__name__)
 
 _ID_RE = re.compile(ID_PATTERN)
+UPLOADS = "uploads"  # progress/<workbook>/uploads/<username>/
 MAX_ANSWER_CHARS = 20_000
 MAX_REQUEST_BYTES = 1_000_000
 MAX_COMMENT_CHARS = 5_000
+MAX_TABLE_ROWS = 50
+MAX_CELL_CHARS = 2_000
+MAX_IMAGES_PER_ANSWER = 5
 
 
 class InvalidInput(ValueError):
@@ -82,6 +90,10 @@ class ProgressStore:
     def delete_user(self, username: str) -> int:
         """Delete every progress file (and its lock file) of ``username``."""
         files = self.files_for(username)
+        if self.root.is_dir():
+            for directory in self.root.iterdir():
+                if directory.is_dir() and _ID_RE.fullmatch(directory.name):
+                    shutil.rmtree(directory / UPLOADS / username, ignore_errors=True)
         for _, path in files:
             with locked(path):
                 path.unlink(missing_ok=True)
@@ -112,12 +124,33 @@ class ProgressStore:
             with locked(path):
                 path.unlink(missing_ok=True)
             count += 1
+        shutil.rmtree(directory / UPLOADS, ignore_errors=True)
         for lock in directory.glob("*.lock"):
             lock.unlink(missing_ok=True)
         with contextlib.suppress(OSError):
             directory.rmdir()
         log.info("progress.workbook_deleted workbook=%s files=%d", workbook_id, count)
         return count
+
+    def upload_dir(self, workbook_id: str, username: str) -> Path:
+        self.path(workbook_id, username)  # validates both ids
+        return self.root / workbook_id / UPLOADS / username
+
+    def store_upload(self, workbook_id: str, username: str, data: bytes) -> str:
+        """Save one uploaded image under a random name; only image data is accepted."""
+        ext = detect_image_type(data[:16])
+        if ext is None:
+            raise InvalidInput("unsupported image type")
+        directory = self.upload_dir(workbook_id, username)
+        for folder in (self.root, self.root / workbook_id, directory.parent, directory):
+            ensure_private_dir(folder)
+        name = f"{secrets.token_hex(8)}.{ext}"
+        atomic_write(directory / name, data)
+        return name
+
+    def delete_upload(self, workbook_id: str, username: str, name: str) -> None:
+        if UPLOAD_NAME_RE.fullmatch(name):
+            (self.upload_dir(workbook_id, username) / name).unlink(missing_ok=True)
 
     def update(
         self, catalog: Catalog, username: str, change: Callable[[Progress], None]
@@ -164,11 +197,27 @@ def _check_date(value: object, field: str) -> str:
     return text
 
 
+def _check_table(value: object, answer: Answer) -> list[list[str]]:
+    width = len(answer.columns or [])
+    if not isinstance(value, list) or len(value) > MAX_TABLE_ROWS:
+        raise InvalidInput(f"answer '{answer.id}' must be a list of at most {MAX_TABLE_ROWS} rows")
+    for row in value:
+        if not isinstance(row, list) or len(row) != width:
+            raise InvalidInput(f"answer '{answer.id}' needs {width} cells per row")
+        if not all(isinstance(c, str) and len(c) <= MAX_CELL_CHARS for c in row):
+            raise InvalidInput(f"answer '{answer.id}' has an invalid cell")
+    return value
+
+
 def validate_answer(answer: Answer, value: object) -> AnswerValue:
     if answer.type in ("text", "short"):
         return _check_text(value, answer.id)
     if answer.type == "date":
         return _check_date(value, answer.id)
+    if answer.type == "table":
+        return _check_table(value, answer)
+    if answer.type == "image":
+        raise InvalidInput(f"answer '{answer.id}' is changed by uploading images")
     choices = (answer.items if answer.type == "checklist" else answer.options) or []
     multi = answer.type == "checklist" or answer.multiple
     if multi:

@@ -26,6 +26,7 @@ from app.progress import (
     task_state,
 )
 from app.renderer import (
+    UPLOAD_NAME_RE,
     ExportInfo,
     ProgressView,
     ReviewContext,
@@ -195,6 +196,25 @@ def _etags(header: str) -> set[str]:
     return {part.strip().removeprefix("W/") for part in header.split(",") if part.strip()}
 
 
+@router.get("/workbooks/{workbook_id}/uploads/{username}/{name}")
+def upload(
+    request: Request, workbook_id: str, username: str, name: str, identity: CurrentUser
+) -> FileResponse:
+    """An image from an answer: only for its owner and for staff."""
+    allowed = identity.is_trainer or username == identity.username
+    if not (
+        allowed
+        and _ID_RE.fullmatch(workbook_id)
+        and _ID_RE.fullmatch(username)
+        and UPLOAD_NAME_RE.fullmatch(name)
+    ):
+        raise HTTPException(status_code=404)
+    path = request.app.state.progress.upload_dir(workbook_id, username) / name
+    if not path.is_file():
+        raise HTTPException(status_code=404)
+    return FileResponse(path, headers={"Cache-Control": "private, no-store"})
+
+
 @router.get("/assets/{path:path}")
 def asset(request: Request, path: str, identity: CurrentUser) -> FileResponse:
     src = f"assets/{path}"
@@ -253,6 +273,9 @@ def export(request: Request, workbook_id: str, identity: CurrentUser, user: str 
         review=review,
         view=view,
         names=names,
+        uploads_dir=request.app.state.progress.upload_dir(workbook_id, username)
+        if username
+        else None,
     )
     filename = f"arbeitsheft_{workbook_id}_{username or 'leer'}_{local_now():%Y-%m-%d}.html"
     return HTMLResponse(

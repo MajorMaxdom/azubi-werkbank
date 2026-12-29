@@ -11,10 +11,9 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, ValidationError
 from starlette.concurrency import run_in_threadpool
-from starlette.datastructures import UploadFile
 
 from app.api.admin import localize_error
-from app.api.common import render
+from app.api.common import UploadRejected, render, single_upload
 from app.api.progress import read_json
 from app.auth import Identity, require_trainer, verify_form, verify_json_api_any
 from app.editor import (
@@ -263,7 +262,6 @@ async def store(request: Request, workbook_id: str):
 
 # --------------------------------------------------------------------------- image assets
 
-UPLOAD_OVERHEAD = 64 * 1024  # multipart boundaries and part headers
 UPLOAD_CHUNK = 64 * 1024
 
 
@@ -282,47 +280,22 @@ def assets(request: Request, workbook_id: str) -> list[dict[str, Any]]:
 async def upload_asset(request: Request, workbook_id: str):
     """Store one uploaded image (multipart field ``file``) for this workbook."""
     _entry(request, workbook_id)
-    limit = MAX_ASSET_BYTES + UPLOAD_OVERHEAD
-    length = request.headers.get("content-length")
-    if length and (not length.isdigit() or int(length) > limit):
-        return JSONResponse({"error": "too_large"}, status_code=413)
-
-    received = 0
-    receive = request.receive
-
-    async def limited_receive():
-        nonlocal received
-        message = await receive()
-        received += len(message.get("body", b""))
-        if received > limit:
-            raise AssetTooLarge
-        return message
-
-    limited = Request(request.scope, limited_receive)
     try:
-        form = await limited.form(max_files=1, max_fields=1)
-    except AssetTooLarge:
-        return JSONResponse({"error": "too_large"}, status_code=413)
-    except HTTPException:
-        return JSONResponse({"error": "invalid request"}, status_code=422)
-    try:
-        upload = form.get("file")
-        if not isinstance(upload, UploadFile):
-            return JSONResponse({"error": "invalid request"}, status_code=422)
+        async with single_upload(request, MAX_ASSET_BYTES) as upload:
 
-        def chunks():
-            while chunk := upload.file.read(UPLOAD_CHUNK):
-                yield chunk
+            def chunks():
+                while chunk := upload.file.read(UPLOAD_CHUNK):
+                    yield chunk
 
-        directory = asset_directory(request.app.state.config.paths.workbooks, workbook_id)
-        try:
-            name = await run_in_threadpool(store_asset, directory, upload.filename, chunks())
-        except AssetTooLarge:
-            return JSONResponse({"error": "too_large"}, status_code=413)
-        except ValueError:
-            return JSONResponse({"error": "unsupported_type"}, status_code=415)
-    finally:
-        await form.close()
+            directory = asset_directory(request.app.state.config.paths.workbooks, workbook_id)
+            try:
+                name = await run_in_threadpool(store_asset, directory, upload.filename, chunks())
+            except AssetTooLarge:
+                return JSONResponse({"error": "too_large"}, status_code=413)
+            except ValueError:
+                return JSONResponse({"error": "unsupported_type"}, status_code=415)
+    except UploadRejected as exc:
+        return JSONResponse({"error": exc.error}, status_code=exc.status_code)
     log.info("editor.asset_uploaded workbook=%s name=%s", workbook_id, name)
     return {"src": _asset_src(workbook_id, name), "name": name}
 
