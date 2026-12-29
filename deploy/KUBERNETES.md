@@ -38,6 +38,49 @@ On your own computer add `<IP of the VM> werkbank.test` to `/etc/hosts` and open
 the printed invite link. The certificate warning is expected. k3s uses Traefik,
 which ignores the nginx annotation in `ingress.yaml`.
 
+### Keep the client addresses (needed for real use)
+
+With the k3s defaults the app sees `10.42.0.1` for everyone, so all users share
+one login limit. To check, enter a wrong password and run
+`k3s kubectl -n werkbank logs deploy/werkbank | grep login_failed`.
+The k3s load balancer loses the address: switch it off and let Traefik listen on
+ports 80 and 443 itself. If `/etc/rancher/k3s/config.yaml` already exists, add
+the `disable` entry to it instead of overwriting.
+
+```sh
+cat > /etc/rancher/k3s/config.yaml <<'EOF'
+disable:
+  - servicelb
+EOF
+
+cat > /var/lib/rancher/k3s/server/manifests/traefik-config.yaml <<'EOF'
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    service:
+      spec:
+        externalTrafficPolicy: Local
+    ports:
+      web:
+        hostPort: 80
+      websecure:
+        hostPort: 443
+    updateStrategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxUnavailable: 1
+        maxSurge: 0
+EOF
+
+systemctl restart k3s
+```
+
+Tested with k3s v1.37.4 on a single node.
+
 If something fails: `k3s kubectl -n werkbank get pods` and
 `k3s kubectl -n werkbank logs deploy/werkbank`.
 
