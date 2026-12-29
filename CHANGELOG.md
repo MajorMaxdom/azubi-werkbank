@@ -4,6 +4,39 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.0.0] - 2026-12-29
+
+### Changed
+- New permission model: coordinators assign Fachbetreuer and apprentices to
+  workbooks; a Fachbetreuer sees the apprentices of their workbooks. See
+  `docs/PERMISSIONS.md`.
+- Per-task Fachbetreuer are set once per workbook.
+- An apprentice without a workbook sees none.
+- Only coordinators delete workbooks.
+- `users.yaml` version 2, converted on the first start (old file:
+  `users.yaml.v1.bak`).
+
+### Removed
+- Per-apprentice Fachbetreuer and the bulk assignment; the workbook key `owner`
+  is ignored.
+
+## [1.21.0] - 2026-12-29
+
+### Changed
+- A Fachbetreuer who only supervises single apprentices in a workbook now sees
+  just those apprentices. All apprentices of a workbook are visible to its
+  assigned Fachbetreuer and its owner.
+
+## [1.20.1] - 2026-12-29
+
+### Changed
+- User administration shows one table each for coordinators, Fachbetreuer and
+  apprentices.
+
+### Fixed
+- "Meine Aufgaben" no longer claims to list all apprentices, and the back link
+  on "Hefte zuordnen" no longer overlaps the form.
+
 ## [1.20.0] - 2026-12-29
 
 ### Added

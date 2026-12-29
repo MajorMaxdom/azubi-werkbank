@@ -119,7 +119,7 @@ my_tasks:
   scope: Ansicht
   scope_mine: Meine
   scope_all: Alle Fachbetreuer
-  intro_all: Alle Aufgaben aller aktiven Azubis – zum Beispiel für Vertretungen. Bewerten kannst du jede Aufgabe.
+  intro_all: Alle Aufgaben der aktiven Azubis in den Heften, die du siehst – zum Beispiel für Vertretungen. Bewerten kannst du jede Aufgabe.
   sup_filter: Fachbetreuer
   sup_all: Alle
   sup_none: ohne Fachbetreuer
@@ -194,7 +194,7 @@ index:
 admin:
   trainer_books:
     title: "Hefte zuordnen: {name}"
-    intro: Diese Hefte sieht und bearbeitet der Fachbetreuer, auch wenn noch kein Azubi darin ist. Zusätzlich sieht er Hefte, für die er fachlich verantwortlich ist oder in denen er Azubis betreut.
+    intro: Diese Hefte sieht und bearbeitet die Person, mit allen Azubis darin. Koordinatoren sehen ohnehin alles; ein Eintrag macht sie zum Ansprechpartner des Hefts.
   users:
     title: Nutzer
     heading: Nutzerverwaltung
@@ -216,8 +216,11 @@ admin:
     error_self_role: Du kannst deine eigene Rolle nicht ändern.
     role_apprentice: Azubi
     workbooks: Arbeitshefte
-    workbooks_hint: "Azubis: keine Auswahl bedeutet alle Hefte. Fachbetreuer: nur die ausgewählten Hefte."
+    workbooks_hint: "Azubis bearbeiten diese Hefte, Fachbetreuer und Koordinatoren betreuen sie. Keine Auswahl bedeutet keine Hefte."
     assign_workbooks: Hefte zuordnen
+    group_coordinators: Ausbildungskoordinatoren
+    group_trainers: Fachbetreuer
+    group_apprentices: Azubis
     all_workbooks: alle
     no_workbooks: keine
     status: Status
@@ -237,36 +240,21 @@ admin:
     copy: Kopieren
     copied: Kopiert
     nobody: niemand
-    supervisor_line: "{workbook}: Fachbetreuer {user}"
-    supervisor_tasks:
-      one: "(+ {count} Aufgabe abweichend)"
-      other: "(+ {count} Aufgaben abweichend)"
     error_name: Bitte einen Namen angeben.
     error_role: Ungültige Rolle.
     error_username: "Ungültiger Benutzername: nur a–z, 0–9 und „-“, Beginn mit Buchstabe oder Ziffer."
     error_exists: Diesen Benutzernamen gibt es bereits.
     error_self: Du kannst dein eigenes Konto nicht deaktivieren.
-    error_supervisor: Als Fachbetreuer können nur Nutzer mit der Rolle Fachbetreuer oder Ausbildungskoordinator eingetragen werden.
     edit: Bearbeiten
     edit_title: "Azubi bearbeiten: {name}"
-    edit_intro: Lege fest, welche Arbeitshefte der Azubi bearbeitet und wer sie kontrolliert. Einzelne Aufgaben können einen anderen Fachbetreuer haben.
+    edit_intro: Lege fest, welche Arbeitshefte der Azubi bearbeitet.
     back: Zurück zur Nutzerliste
     save: Speichern
     saved: Gespeichert.
-    assigned: Diesem Azubi zugewiesen
-    workbook_supervisor: Fachbetreuer für dieses Heft
-    no_supervisor: — niemand —
-    task_overrides: Abweichende Fachbetreuer für einzelne Aufgaben
-    task_overrides_count:
-      one: "{count} Aufgabe weicht ab"
-      other: "{count} Aufgaben weichen ab"
-    same_as_workbook: — wie Heft —
-    unknown_trainer: "{user} (kein Fachbetreuer)"
     no_catalogs: Es sind noch keine Arbeitshefte geladen.
     warn_workbook: "Unbekanntes Heft „{workbook}“."
-    warn_task: "Unbekannte Aufgabe „{task}“ im Heft „{workbook}“."
-    warn_supervisor: "„{user}“ ist kein Fachbetreuer."
-    warn_trainer_supervisors: Fachbetreuer-Zuordnungen gelten nur für Azubis und werden hier ignoriert.
+    warn_unsupervised: "Das Heft „{workbook}“ hat Azubis, aber keinen Fachbetreuer."
+    supervisors_of: "Fachbetreuer: {names}"
   catalogs:
     title: Kataloge
     heading: Geladene Kataloge
@@ -277,7 +265,7 @@ admin:
     version: Version
     status: Status
     loaded_at: Geladen
-    owner: Verantwortlich
+    owner: Fachbetreuer
     changed_at: Zuletzt geändert
     remind: Erinnern
     reminded: Die Erinnerung wurde verschickt.
@@ -371,7 +359,6 @@ editor:
   edit: Bearbeiten
   preview: Vorschau
   preview_close: Vorschau schließen
-  not_owner: Nur zugeordnete Fachbetreuer oder die Koordination können dieses Heft bearbeiten.
   has_errors: Datei hat Fehler – es wird die letzte gültige Version bearbeitet.
   not_editable: Erst die Fehler in der Datei beheben (siehe Kataloge).
   new_heading: Neues Arbeitsheft
@@ -428,9 +415,6 @@ editor_ui:
   field_brand: Kurzname in der Kopfleiste
   field_audience: Zielgruppe
   hint_audience: z. B. 1. Lehrjahr
-  field_owner: Fachlich verantwortlich
-  hint_owner: Ist jemand eingetragen, können nur diese Person, zugeordnete Fachbetreuer oder die Koordination das Heft bearbeiten.
-  owner_none: — niemand —
   field_footer: Fußzeile
   field_description: Beschreibung für die Startseite
   field_intro: Einleitung
@@ -606,10 +590,9 @@ user_delete:
     other: "{count} Aufgaben bearbeitet"
   progress_done: "{count} erledigt"
   progress_unreadable: Datei nicht lesbar
-  item_supervisors: "Zuordnungen als Fachbetreuer bei:"
-  supervisor_count:
-    one: "{count} Zuordnung"
-    other: "{count} Zuordnungen"
+  item_supervisors:
+    one: "Zuständigkeit für {count} Aufgabe entfällt."
+    other: "Zuständigkeit für {count} Aufgaben entfällt."
   export_hint: Vorher die Daten sichern?
   confirm_label: "Zur Bestätigung den Benutzernamen „{username}“ eingeben"
   submit: Endgültig löschen
@@ -618,30 +601,16 @@ user_delete:
   deleted: "{name} ({username}) wurde mit allen Daten gelöscht."
 
 assign:
-  select_all: Alle Azubis auswählen
-  link: Fachbetreuer zuordnen
-  title: Fachbetreuer zuordnen
-  heading: Fachbetreuer zuordnen
-  intro: Für mehrere Azubis auf einmal festlegen, wer für ein Heft oder einzelne Module zuständig ist. Alles, was auf „— unverändert —“ steht, bleibt wie es ist.
+  link: Fachbetreuer je Aufgabe
+  title: Fachbetreuer je Aufgabe
+  heading: Fachbetreuer je Aufgabe
+  intro: Optional. Legt für einzelne Aufgaben eines Hefts eine zuständige Person fest, für alle Azubis. Zur Wahl steht, wer beim Heft eingetragen ist. An der Sichtbarkeit ändert das nichts.
   workbook: Heft
   show: Anzeigen
-  apprentices: Azubis
-  current: Fachbetreuer bisher
-  default: Fachbetreuer für das ganze Heft
-  module: Modul
-  module_supervisor: Fachbetreuer für das Modul
-  unchanged: "— unverändert —"
-  nobody: niemand
-  same_as_workbook: wie Heft
-  save: Für ausgewählte Azubis speichern
-  saved:
-    one: "{count} Azubi aktualisiert."
-    other: "{count} Azubis aktualisiert."
+  all_of_workbook: — alle des Hefts —
+  no_staff: Bei diesem Heft ist noch niemand eingetragen. Das geht unter „Nutzer“ mit „Hefte zuordnen“.
   error_workbook: Dieses Heft gibt es nicht.
-  error_no_users: Bitte mindestens einen Azubi auswählen.
-  error_user: Mindestens ein ausgewählter Azubi existiert nicht oder darf dieses Heft nicht öffnen. Es wurde nichts gespeichert.
-  error_supervisor: Mindestens ein ausgewählter Fachbetreuer ist unbekannt. Es wurde nichts gespeichert.
-  error_nothing: Es ist keine Änderung ausgewählt.
+  error_supervisor: Mindestens eine gewählte Person ist nicht beim Heft eingetragen. Es wurde nichts gespeichert.
 
 csv:
   link_all: Alle Hefte als CSV herunterladen

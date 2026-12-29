@@ -127,6 +127,7 @@ class WorkbookMeta(Strict):
     """Markdown intro box below the header."""
     audience: str | None = None
     """Who the workbook is for, e.g. '1. Lehrjahr'."""
+    # Accepted but unused since 2.0.0: staff is assigned in users.yaml (``manages``).
     owner: Id | None = None
     """Username of the Fachbetreuer responsible for the content. Only they and
     coordinators may then edit the workbook in the browser."""

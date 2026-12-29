@@ -1265,3 +1265,14 @@ details.thread:not(.has-comments) > summary { color: var(--muted); }
 .preview-dialog form { text-align: right; margin-bottom: 8px; }
 .is-export .submit-box { display: none; }
 @media print { .submit-box { display: none; } }
+.user-group { margin-bottom: 28px; }
+.user-table { table-layout: fixed; min-width: 860px; }
+.user-table th:nth-child(1) { width: 15%; }
+.user-table th:nth-child(2) { width: 27%; }
+.user-table th:nth-child(3) { width: 19%; }
+.user-table th:nth-child(4) { width: 12%; }
+.user-table td { overflow-wrap: anywhere; }
+.user-table .button { white-space: nowrap; }
+.user-table .email-form .button { flex: none; margin-bottom: 0; }
+.user-table .email-form input { min-width: 0; }
+.page-actions.after-panel { margin-top: 16px; }

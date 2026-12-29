@@ -48,7 +48,8 @@ Screenshots: add images to docs/screenshots/ and reference them here, e.g.
 **Roles:** Ausbildungskoordinatoren (administration) → Fachbetreuer (content
 and review) → apprentices.
 
-Fachbetreuer see only the workbooks they are responsible for.
+Fachbetreuer and apprentices are both assigned to workbooks; who may do what is
+described in [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md).
 
 **For Fachbetreuer (trainers)**
 - Review view per apprentice with expectations ("Das sollte drinstehen"),

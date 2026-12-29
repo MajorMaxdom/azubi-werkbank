@@ -34,6 +34,7 @@ from app.config import Config, load_config
 from app.i18n import Translator
 from app.loader import Registry
 from app.mail import Mailer
+from app.migrate import migrate_users
 from app.progress import CorruptProgress, ProgressStore
 from app.renderer import STATIC_DIR, create_environment, set_display_timezone
 from app.security import SecurityHeadersMiddleware
@@ -74,6 +75,7 @@ def create_app(config: Config | None = None, *, watch: bool = True) -> FastAPI:
         broadcaster.bind(asyncio.get_running_loop())
         registry.load_all()
         users.load()
+        migrate_users(users, registry)
         stop = asyncio.Event()
         tasks = []
         if watch:

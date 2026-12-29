@@ -10,7 +10,6 @@
   var T = {};
   var state = null;        // catalog data; levels are edited as state._levels (array)
   var baseHash = null;
-  var staff = [];          // [username, name] of possible workbook owners
   var locked = {};         // task id -> [answer ids] with saved data
   var origIds = new WeakMap();
   var uids = new WeakMap();
@@ -244,7 +243,6 @@
         field(t("field_subtitle"), p + ".subtitle", "text", { wide: true }),
         field(t("field_brand"), p + ".brand", "text"),
         field(t("field_audience"), p + ".audience", "text", { hint: t("hint_audience") }),
-        field(t("field_owner"), p + ".owner", "select", { hint: t("hint_owner"), options: ownerOptions() }),
         field(t("field_footer"), p + ".footer", "text"),
         field(t("field_description"), p + ".description", "textarea", { wide: true, rows: 2 }),
         field(t("field_intro"), p + ".intro", "textarea", { wide: true, rows: 8, hint: t("hint_markdown") }),
@@ -252,10 +250,6 @@
         field(t("signoff_title"), p + ".signoff.title", "text")),
       headerFields(),
       colorsSection());
-  }
-
-  function ownerOptions() {
-    return [["", t("owner_none")]].concat(staff.map(function (s) { return [s[0], s[1] + " (" + s[0] + ")"]; }));
   }
 
   function headerFields() {
@@ -1035,7 +1029,6 @@
     });
     delete state.levels;
     rememberOrigIds();
-    staff = loaded.staff || [];
     document.querySelectorAll("[data-editor-preview]").forEach(function (b) { b.disabled = false; });
     document.querySelectorAll("[data-editor-save]").forEach(function (b) { b.disabled = false; });
     status(null);

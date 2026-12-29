@@ -184,11 +184,10 @@ def submit(request: Request, workbook_id: str, identity: CurrentUser, background
             handed_in.append(task_id)
 
     request.app.state.progress.update(catalog, identity.username, change)
-    supervisors = [identity.user.supervisor_for(workbook_id, tid) for tid in handed_in]
     notify(
         request,
         background,
-        [s for s in supervisors if s],
+        request.app.state.users.staff_for(workbook_id) if handed_in else [],
         "submitted",
         f"/workbooks/{workbook_id}/users/{identity.username}",
         apprentice=identity.user.name,
@@ -438,15 +437,15 @@ async def add_comment(
     progress = request.app.state.progress.update(catalog, owner, change)
     wid = catalog.workbook.id
     if identity.is_trainer:
-        to, kind, path = owner, "answered", f"/workbooks/{wid}#task-{task_id}"
+        to, kind, path = [owner], "answered", f"/workbooks/{wid}#task-{task_id}"
     else:
-        to = identity.user.supervisor_for(wid, task_id)
+        to = request.app.state.users.staff_for(wid)
         kind, path = "question", f"/workbooks/{wid}/users/{owner}#task-{task_id}"
     if to:
         notify(
             request,
             background,
-            [to],
+            to,
             kind,
             path,
             sender=identity.user.name,

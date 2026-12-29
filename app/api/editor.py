@@ -16,7 +16,7 @@ from app.access import may_view, may_view_entry
 from app.api.admin import localize_error
 from app.api.common import UploadRejected, render, single_upload
 from app.api.progress import read_json
-from app.auth import Forbidden, Identity, require_trainer, verify_form, verify_json_api_any
+from app.auth import Identity, require_admin, require_trainer, verify_form, verify_json_api_any
 from app.editor import (
     MAX_ASSET_BYTES,
     AssetTooLarge,
@@ -43,6 +43,7 @@ log = logging.getLogger(__name__)
 
 router = APIRouter(dependencies=[Depends(require_trainer)])
 Trainer = Annotated[Identity, Depends(require_trainer)]
+Admin = Annotated[Identity, Depends(require_admin)]
 
 _ID_RE = re.compile(ID_PATTERN)
 # Path segments of the editor API that must never be workbook ids.
@@ -63,23 +64,9 @@ def _entry(request: Request, workbook_id: str):
     return entry
 
 
-def may_edit(request: Request, catalog: Catalog | None, identity: Identity) -> bool:
-    """A workbook with an owner is edited by them, by Fachbetreuer assigned to it
-    or by a coordinator."""
-    owner = catalog.workbook.owner if catalog else None
-    if owner is None or identity.can_admin or owner == identity.username:
-        return True
-    if catalog.workbook.id in identity.user.manages:
-        return True
-    user = request.app.state.users.get(owner)
-    return user is None or not user.active or not user.is_staff
-
-
 def _editable(request: Request, workbook_id: str):
-    entry = _entry(request, workbook_id)
-    if not may_edit(request, entry.catalog, require_trainer(request)):
-        raise Forbidden
-    return entry
+    """The catalog file, if the current user may see (and so edit) this workbook."""
+    return _entry(request, workbook_id)
 
 
 def _listing(request: Request) -> dict[str, Any]:
@@ -91,7 +78,6 @@ def _listing(request: Request) -> dict[str, Any]:
         "catalogs": {
             wid: c for wid, c in registry.catalogs().items() if may_view(request, identity, wid)
         },
-        "may_edit": lambda catalog: may_edit(request, catalog, identity),
     }
 
 
@@ -157,13 +143,14 @@ def create_workbook(
     data = new_workbook_data(workbook_id, title, source_data)
     identity = require_trainer(request)
     data["workbook"].pop("owner", None)
-    if not identity.is_coordinator:
-        data["workbook"]["owner"] = identity.username
     catalog, _errors = validate(data)
     if catalog is None:
         return fail("editor.error_source")
     save(path, data, None, header=NEW_FILE_HEADER)
     registry.apply_changes({path})
+    if not identity.is_coordinator:
+        users = request.app.state.users
+        users.set_manages(identity.username, [*identity.user.manages, workbook_id])
     return RedirectResponse(f"/admin/editor/{workbook_id}", status_code=303)
 
 
@@ -194,10 +181,6 @@ def load(request: Request, workbook_id: str) -> dict[str, Any]:
     locked_map = locked_ids(request.app.state.config.paths.progress, workbook_id)
     return {
         "data": data,
-        "staff": sorted(
-            ([n, u.name] for n, u in request.app.state.users.all().items() if u.is_staff),
-            key=lambda item: item[1].lower(),
-        ),
         "base_hash": base_hash,
         "file": entry.path.name,
         "locked": {tid: sorted(aids) for tid, aids in locked_map.items()},
@@ -421,7 +404,7 @@ def _delete_summary(request: Request, workbook_id: str, entry) -> dict[str, Any]
     referenced = [
         u.name
         for u in users.values()
-        if (u.workbooks and workbook_id in u.workbooks) or workbook_id in u.supervisors
+        if workbook_id in (u.workbooks or []) or workbook_id in u.manages
     ]
     images = list_assets(asset_directory(request.app.state.config.paths.workbooks, workbook_id))
     return {
@@ -433,7 +416,7 @@ def _delete_summary(request: Request, workbook_id: str, entry) -> dict[str, Any]
 
 
 @router.get("/admin/editor/{workbook_id}/delete", response_class=HTMLResponse)
-def delete_workbook_page(request: Request, workbook_id: str) -> HTMLResponse:
+def delete_workbook_page(request: Request, workbook_id: str, identity: Admin) -> HTMLResponse:
     entry = _editable(request, workbook_id)
     return render(
         request,
@@ -449,7 +432,7 @@ def delete_workbook_page(request: Request, workbook_id: str) -> HTMLResponse:
 def delete_workbook(
     request: Request,
     workbook_id: str,
-    identity: Trainer,
+    identity: Admin,
     confirm: Annotated[str, Form(max_length=100)] = "",
     delete_progress: Annotated[str, Form(max_length=5)] = "",
     delete_assets: Annotated[str, Form(max_length=5)] = "",

@@ -35,24 +35,22 @@ class User(Strict):
     email: str | None = Field(None, pattern=EMAIL_PATTERN, max_length=254)
     workbooks: list[Id] | None = None  # None = all workbooks
     active: bool = True
-    supervisors: dict[Id, Supervision] = {}
-    manages: list[Id] = []  # Fachbetreuer: workbooks they are assigned to
+    supervisors: dict[Id, Supervision] = {}  # old format, only read by app.migrate
+    manages: list[Id] = []  # staff: workbooks they look after
 
     @property
     def is_staff(self) -> bool:
         return self.role in STAFF_ROLES
 
     def may_open(self, workbook_id: str) -> bool:
-        return self.is_staff or self.workbooks is None or workbook_id in self.workbooks
-
-    def supervisor_for(self, workbook_id: str, task_id: str) -> str | None:
-        supervision = self.supervisors.get(workbook_id)
-        if supervision is None:
-            return None
-        return supervision.tasks.get(task_id, supervision.default)
+        """Apprentices work on their listed workbooks; staff access is ``app.access``."""
+        return self.is_staff or workbook_id in (self.workbooks or [])
 
 
 class UsersFile(Strict):
+    version: int = 1
+    # workbook id -> task id -> the Fachbetreuer in charge of this task
+    task_supervisors: dict[Id, dict[Id, Id]] = {}
     users: dict[Id, User] = {}
 
     @field_validator("users", mode="before")

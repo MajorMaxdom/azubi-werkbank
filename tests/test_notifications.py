@@ -41,7 +41,7 @@ def config(tmp_path):
     for name in ("koord", "fach", "anna"):
         directory.set_email(name, f"{name}@example.de")
     directory.load()
-    directory.assign_supervisors("demo", ["anna"], default="fach")
+    directory.set_manages("fach", ["demo"])
     return config
 
 
@@ -82,22 +82,21 @@ def test_login_with_email(config):
         assert client.get("/workbooks/demo").status_code == 200
 
 
-def test_only_owner_or_coordinator_edits(config):
+def test_only_entered_staff_or_coordinator_edits(config):
     from app.auth import UserDirectory
 
-    with open_client(config, "fach") as fach:
-        # Not involved yet: the workbook does not exist for "other".
-        assert second_client(fach, "other").get("/admin/editor/demo").status_code == 404
-    directory = UserDirectory(config.paths.users)
-    directory.load()
-    directory.assign_supervisors("demo", ["anna"], default="other")
     with open_client(config, "fach") as fach:
         assert fach.get("/admin/editor/demo").status_code == 200
         assert second_client(fach, "koord").get("/admin/editor/demo").status_code == 200
         other = second_client(fach, "other")
-        assert other.get("/admin/editor/demo").status_code == 403
-        assert other.get("/api/editor/demo", headers=HEADERS).status_code == 403
-        assert other.get("/admin/editor/demo/delete").status_code == 403
+        assert other.get("/admin/editor/demo").status_code == 404
+        assert other.get("/api/editor/demo", headers=HEADERS).status_code == 404
+        assert fach.get("/admin/editor/demo/delete").status_code == 403  # coordinators only
+    directory = UserDirectory(config.paths.users)
+    directory.load()
+    directory.set_manages("other", ["demo"])
+    with open_client(config, "other") as other:
+        assert other.get("/admin/editor/demo").status_code == 200
 
 
 def test_coordinator_reminds_the_owner(config):
