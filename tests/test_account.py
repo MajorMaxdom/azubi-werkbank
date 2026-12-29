@@ -11,6 +11,7 @@ import zipfile
 import pytest
 from ruamel.yaml import YAML
 
+from app import __version__
 from app.auth import CredentialStore, hash_password
 from tests.conftest import (
     BASE_URL,
@@ -410,3 +411,12 @@ def test_recreated_user_does_not_accept_old_session(tmp_path):
         assert accounts.accept_invite(token, "neues-langes-passwort") == "anna"
         # The old browser still holds the old cookie: it must stay logged out.
         assert old.get("/", follow_redirects=False).status_code == 303
+
+
+def test_account_page_shows_the_running_version(tmp_path):
+    from tests.conftest import add_user
+
+    config = make_config(tmp_path)
+    add_user(config, "anna", "apprentice")
+    with open_client(config, "anna") as anna:
+        assert f"Version {__version__}" in anna.get("/account").text
