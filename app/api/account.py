@@ -12,6 +12,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, Response
 
+from app import __version__
 from app.api.common import render
 from app.auth import (
     Identity,
@@ -89,6 +90,7 @@ def account_page(
     return render(
         request,
         "account.html",
+        app_version=__version__,
         status_code=status_code,
         username=identity.username,
         user=identity.user,

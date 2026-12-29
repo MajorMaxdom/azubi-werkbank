@@ -562,6 +562,7 @@ editor_assets:
 account:
   nav: Konto
   title: Mein Konto
+  version: "Azubi-Werkbank, Version {version}"
   intro: "Angemeldet als {name} (Benutzername „{username}“)."
   password_heading: Passwort ändern
   current_password: Aktuelles Passwort
