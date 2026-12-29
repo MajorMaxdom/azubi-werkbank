@@ -119,7 +119,7 @@ my_tasks:
   scope: Ansicht
   scope_mine: Meine
   scope_all: Alle Fachbetreuer
-  intro_all: Alle Aufgaben aller aktiven Azubis – zum Beispiel für Vertretungen. Bewerten kannst du jede Aufgabe.
+  intro_all: Alle Aufgaben der aktiven Azubis in den Heften, die du siehst – zum Beispiel für Vertretungen. Bewerten kannst du jede Aufgabe.
   sup_filter: Fachbetreuer
   sup_all: Alle
   sup_none: ohne Fachbetreuer

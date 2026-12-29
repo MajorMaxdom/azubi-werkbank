@@ -10,6 +10,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - User administration shows one table each for coordinators, Fachbetreuer and
   apprentices.
 
+### Fixed
+- "Meine Aufgaben" no longer claims to list all apprentices, and the back link
+  on "Hefte zuordnen" no longer overlaps the form.
+
 ## [1.20.0] - 2026-12-29
 
 ### Added
