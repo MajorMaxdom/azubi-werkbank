@@ -73,10 +73,16 @@ def theme_hash(css: str) -> str:
 
 
 @cache
-def default_colors() -> dict[str, str]:
-    """Hex defaults from tokens.css (color-mix derived values are skipped)."""
+def default_colors(dark: bool = False) -> dict[str, str]:
+    """Hex defaults from tokens.css (color-mix derived values are skipped), of
+    the light theme or, with ``dark``, of the dark theme."""
     css = TOKENS_CSS.read_text(encoding="utf-8")
-    return dict(re.findall(r"(--[a-z-]+):\s*(#[0-9A-Fa-f]{3,6})\s*;", css))
+    light, _, dark_css = css.partition(':root[data-theme="dark"]')
+    pattern = r"(--[a-z-]+):\s*(#[0-9A-Fa-f]{3,6})\s*;"
+    colors = dict(re.findall(pattern, light))
+    if dark:
+        colors.update(re.findall(pattern, dark_css))
+    return colors
 
 
 def effective_colors(stylesheet: Stylesheet | None) -> dict[str, str]:

@@ -541,6 +541,7 @@ class Cell:
     title: str
     state: str  # open | done | ok | redo
     label: str
+    foreign: bool = False  # another Fachbetreuer is in charge of the task
 
 
 @dataclass
@@ -584,10 +585,18 @@ def overview_sections(request: Request) -> list[OverviewSection]:
     }
     sections = []
     identity = require_trainer(request)
+    directory = request.app.state.users
     for wid in registry.catalogs():
         view = registry.view(wid) if may_view(request, identity, wid) else None
         if view is None:
             continue
+        staff_names = directory.staff_for(wid)
+        # Tasks that have their own Fachbetreuer, and it is not the viewer.
+        foreign = {
+            tid: own
+            for tid, own in directory.task_supervisors(wid).items()
+            if own in staff_names and own != identity.username
+        }
         rows = []
         for username, user in sorted(users.items(), key=lambda item: item[1].name.lower()):
             if user.role != "apprentice" or not user.active or not user.may_open(wid):
@@ -603,7 +612,12 @@ def overview_sections(request: Request) -> list[OverviewSection]:
                         label = f"{tv.number} {tv.task.title} – {labels[state]}"
                         if tp is not None and tp.done_at and state != "open":
                             label += " " + t("overview.done_at", date=german_date(tp.done_at))
-                        cells.append(Cell(tv.task.id, tv.number, tv.task.title, state, label))
+                        other = foreign.get(tv.task.id)
+                        if other:
+                            label += " · " + t("overview.other", name=names.get(other, other))
+                        cells.append(
+                            Cell(tv.task.id, tv.number, tv.task.title, state, label, bool(other))
+                        )
                     modules.append((module.module.code, cells))
             task_ids = list(view.tasks_by_id)
             staff = ", ".join(names.get(n, n) for n in request.app.state.users.staff_for(wid))
@@ -614,7 +628,11 @@ def overview_sections(request: Request) -> list[OverviewSection]:
                     modules=modules,
                     done=progress.done_count(set(task_ids)),
                     total=len(task_ids),
-                    open_checks=sum(needs_check(progress.tasks.get(tid)) for tid in task_ids),
+                    open_checks=sum(
+                        needs_check(progress.tasks.get(tid))
+                        for tid in task_ids
+                        if tid not in foreign
+                    ),
                     supervisor=staff,
                 )
             )

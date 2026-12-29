@@ -14,6 +14,7 @@ nav:
   my_tasks: Meine Aufgaben
   editor: Editor
   home: Zur Startseite
+  dark_mode: Dunkles Design
 
 day:
   label: "Tag {n}"
@@ -104,6 +105,8 @@ overview:
   state_done: erledigt, noch nicht geprüft
   state_ok: geprüft – OK
   state_redo: Nacharbeiten
+  state_other: Kontrolle durch anderen FB
+  other: "zuständig: {name}"
   done_at: "(erledigt am {date})"
   no_apprentices: Diesem Heft sind keine aktiven Azubis zugeordnet.
 

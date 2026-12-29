@@ -101,7 +101,8 @@ tests/
 - Never log passwords, tokens or session cookies.
 
 ## Design rules
-Light theme only. Must look hand-crafted, not AI-generated. Dark blue accent by
+Light theme by default; since 2.5.0 a dark theme can be switched on in the title
+bar (tokens in `tokens.css`, screen only). Must look hand-crafted, not AI-generated. Dark blue accent by
 default; colors can be overridden per workbook.
 - CSS custom properties only. The defaults live in `app/static/css/tokens.css`:
   `--paper:#F4F6F8 --card:#FFFFFF --ink:#1A2433 --muted:#5B6878 --line:#D6DCE3

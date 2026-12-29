@@ -9,6 +9,7 @@
   <span class="legend-item"><span class="port is-lit"></span>{{ t('overview.state_done') }}</span>
   <span class="legend-item"><span class="port is-lit is-ok"></span>{{ t('overview.state_ok') }}</span>
   <span class="legend-item"><span class="port is-redo"></span>{{ t('overview.state_redo') }}</span>
+  <span class="legend-item"><span class="port is-lit is-foreign"></span>{{ t('overview.state_other') }}</span>
 </p>
 {% for section in sections %}
 {% set wb = section.view %}
@@ -36,7 +37,7 @@
           {% for code, cells in row.modules %}
           <td>
             <span class="ports">
-              {% for cell in cells %}<a class="port port-link{% if cell.state == 'done' %} is-lit{% elif cell.state == 'ok' %} is-lit is-ok{% elif cell.state == 'redo' %} is-redo{% endif %}" href="/workbooks/{{ wb.meta.id }}/users/{{ row.username }}#task-{{ cell.task_id }}" title="{{ cell.label }}"><span class="visually-hidden">{{ cell.label }}</span></a>{% endfor %}
+              {% for cell in cells %}<a class="port port-link{% if cell.state == 'done' %} is-lit{% elif cell.state == 'ok' %} is-lit is-ok{% elif cell.state == 'redo' %} is-redo{% endif %}{% if cell.foreign %} is-foreign{% endif %}" href="/workbooks/{{ wb.meta.id }}/users/{{ row.username }}#task-{{ cell.task_id }}" title="{{ cell.label }}"><span class="visually-hidden">{{ cell.label }}</span></a>{% endfor %}
             </span>
           </td>
           {% endfor %}

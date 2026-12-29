@@ -11,6 +11,7 @@
   --accent-soft: color-mix(in srgb, var(--accent) 10%, white);
   --ok: #1F7A4D;
   --redo: #B5541C;
+  --other: #6B4FA0;
   --hint-bg: #EEF3F9;
   --trainer-bg: #FAF5EA;
   --bonus-bg: #F3F4F7;
@@ -19,8 +20,39 @@
   --level-green: #2E7D52;
   --level-grey: #5B6878;
   --level-red: #A8432A;
+  --bar: var(--accent);      /* title bar and day headings */
+  --on-bar: var(--card);
 
   --font-sans: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
   --radius: 3px;
+}
+
+/* Dark mode, chosen with the button in the title bar (theme.js). More specific
+   than the :root of a workbook's theme.css, so its light colors do not apply
+   here. Screen only: printing stays light. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #11161D;
+    --card: #1A212B;
+    --ink: #E4E9F0;
+    --muted: #9AA7B8;
+    --line: #313C4B;
+    --accent: #8DB4EA;
+    --accent-hover: color-mix(in srgb, var(--accent) 80%, white);
+    --ok: #52B585;
+    --redo: #E58A55;
+    --other: #B39DE8;
+    --hint-bg: #1D2938;
+    --trainer-bg: #2A261C;
+    --bonus-bg: #212935;
+    --level-blue: #7FAFDD;
+    --level-ochre: #D3A54A;
+    --level-green: #62BC8A;
+    --level-grey: #9AA7B8;
+    --level-red: #E58A70;
+    --bar: #1D2D47;
+    --on-bar: #E4E9F0;
+  }
 }
