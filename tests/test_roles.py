@@ -55,3 +55,19 @@ def test_change_role(tmp_path):
         assert post("azubi", "coordinator").status_code == 400  # staff only
         assert post("fach", "coordinator").status_code == 303
         assert client.app.state.users.get("fach").role == "coordinator"
+
+
+def test_reload_after_creating_a_user_does_not_repeat_it(tmp_path):
+    with open_client(_setup(tmp_path), "koord") as app_client:
+        token = csrf_from(app_client.get("/admin/users").text)
+        response = app_client.post(
+            "/admin/users",
+            data={"name": "Neu", "role": "trainer", "csrf_token": token},
+            headers=ORIGIN,
+            follow_redirects=False,
+        )
+        # A redirect, so a reload is a harmless GET; the link is shown exactly once.
+        assert response.status_code == 303
+        assert "/invite/" in app_client.get("/admin/users").text
+        assert "/invite/" not in app_client.get("/admin/users").text
+        assert app_client.get("/static/css/app.css").headers["cache-control"] == "no-cache"

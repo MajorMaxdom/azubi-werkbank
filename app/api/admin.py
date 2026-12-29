@@ -208,6 +208,15 @@ def user_rows(request: Request) -> list[UserRow]:
     return rows
 
 
+def redirect_to_users(request: Request, **notice) -> RedirectResponse:
+    """Answer a form POST with a redirect, so reloading never submits it again.
+
+    ``notice`` (invite link or deletion) is kept in memory and shown once.
+    """
+    request.app.state.user_notices[request.state.identity.username] = notice
+    return RedirectResponse("/admin/users", status_code=303)
+
+
 def page(request: Request, status_code: int = 200, **context) -> HTMLResponse:
     defaults = {"form": {"name": "", "username": "", "role": "apprentice", "workbooks": []},
                 "error": None, "invite": None, "deleted": None}  # fmt: skip
@@ -225,7 +234,8 @@ def page(request: Request, status_code: int = 200, **context) -> HTMLResponse:
 
 @router.get("/users", dependencies=ADMIN, response_class=HTMLResponse)
 def list_users(request: Request) -> HTMLResponse:
-    return page(request)
+    notice = request.app.state.user_notices.pop(request.state.identity.username, {})
+    return page(request, **notice)
 
 
 @router.post("/users", dependencies=ADMIN_FORM, response_class=HTMLResponse)
@@ -236,7 +246,7 @@ def create_user(
     role: Annotated[str, Form(max_length=20)] = "apprentice",
     email: Annotated[str, Form(max_length=254)] = "",
     workbooks: Annotated[list[str] | None, Form()] = None,
-) -> HTMLResponse:
+) -> Response:
     name = name.strip()
     username = username.strip().lower()
     selected = [w for w in (workbooks or []) if _ID_RE.fullmatch(w)]
@@ -263,7 +273,7 @@ def create_user(
     )
     if email:
         request.app.state.users.set_email(username, email)
-    return page(request, invite={"username": username, "name": name, "link": link})
+    return redirect_to_users(request, invite={"username": username, "name": name, "link": link})
 
 
 def _email_problem(request: Request, email: str, username: str | None = None) -> str | None:
@@ -300,11 +310,12 @@ def _target(request: Request, username: str, identity: Identity) -> str:
 
 
 @router.post("/users/{username}/reset", dependencies=ADMIN_FORM, response_class=HTMLResponse)
-def reset_user(request: Request, username: str, identity: Admin) -> HTMLResponse:
+def reset_user(request: Request, username: str, identity: Admin) -> RedirectResponse:
     username = _target(request, username, identity)
     link = request.app.state.accounts.reset_access(username)
     user = request.app.state.users.get(username)
-    return page(request, invite={"username": username, "name": user.name, "link": link})
+    notice = {"username": username, "name": user.name, "link": link}
+    return redirect_to_users(request, invite=notice)
 
 
 @router.post("/users/{username}/deactivate", dependencies=ADMIN_FORM)
@@ -422,7 +433,7 @@ def delete_user(
     username: str,
     identity: Admin,
     confirm: Annotated[str, Form(max_length=200)] = "",
-) -> HTMLResponse:
+) -> Response:
     username = _target(request, username, identity)
     if username == identity.username:
         return page(request, status_code=400, error="user_delete.error_self")
@@ -432,7 +443,7 @@ def delete_user(
     request.app.state.accounts.delete_user(
         username, request.app.state.progress, by=identity.username
     )
-    return page(request, deleted={"username": username, "name": name})
+    return redirect_to_users(request, deleted={"username": username, "name": name})
 
 
 # --------------------------------------------------------------------------- edit apprentice
