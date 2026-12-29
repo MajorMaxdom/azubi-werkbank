@@ -53,6 +53,16 @@ setup stays intact: the site goes to `/etc/caddy/werkbank.caddy` and the main
 `Caddyfile` only gets an `import` line (backed up first, restored if the
 combined config does not validate).
 
+### Own reverse proxy (`--no-caddy`)
+
+- Allow request bodies of at least 6 MB, otherwise image uploads fail (nginx
+  allows 1 MB by default: `client_max_body_size 6m;`).
+- Pass `X-Forwarded-For`. If the proxy runs on another machine, set
+  `listen_host` to an address it can reach and add the proxy's address to
+  `trusted_proxies` in `/etc/werkbank/config.yaml`; otherwise all users share
+  one address for the login rate limit. That connection is plain HTTP, so keep
+  it inside a trusted network.
+
 ### Own certificate instead of Caddy
 
 If you already have a certificate — a wildcard (`*.firma.de`) or one for the
@@ -278,6 +288,17 @@ sudo systemctl restart werkbank
 
 Read `CHANGELOG.md` before updating. Catalog and user changes never need a
 restart.
+
+**Updating from 1.12 or older:** back up first (section 9), then name the first
+Ausbildungskoordinator. Running the installer again does not change roles.
+
+```sh
+sudo -u werkbank WERKBANK_CONFIG=/etc/werkbank/config.yaml \
+  /opt/werkbank/.venv/bin/werkbank user role <username> coordinator
+```
+
+From then on only coordinators administer users and assignments. Tasks are now
+numbered `<module>.<task>`; saved answers are kept.
 
 ## 11. Optional: fail2ban
 

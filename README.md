@@ -91,7 +91,7 @@ sudo ./deploy/install.sh
 The installer asks for the data directory, how the site is reached (HTTPS via
 Caddy with an automatic certificate, HTTPS with an own — e.g. wildcard —
 certificate, or only locally), the domain, the port and the first
-Fachbetreuer, sets up everything (system user, service, Caddy) and prints the
+Ausbildungskoordinator, sets up everything (system user, service, Caddy) and prints the
 invite link. It is safe to run again and leaves an existing Caddy setup with
 other sites intact. Kubernetes: [`deploy/KUBERNETES.md`](deploy/KUBERNETES.md).
 `sudo ./deploy/uninstall.sh` removes it again (data is

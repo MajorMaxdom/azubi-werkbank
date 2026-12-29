@@ -629,12 +629,12 @@ create_admin() {
         return
     fi
     if "$WRAPPER" user list 2>/dev/null | awk '{print $1}' | grep -qx "$ADMIN_USER"; then
-        ok "Fachbetreuer '$ADMIN_USER' exists already (new invite link: werkbank user reset $ADMIN_USER)"
+        ok "User '$ADMIN_USER' exists already, role unchanged (new invite link: werkbank user reset $ADMIN_USER; change role: werkbank user role $ADMIN_USER coordinator)"
         return
     fi
     info "Creating the first coordinator '$ADMIN_USER'"
     INVITE_LINK="$("$WRAPPER" user add "$ADMIN_USER" --name "$ADMIN_NAME" --role coordinator | tail -n 1)"
-    ok "Fachbetreuer created"
+    ok "Coordinator created"
 }
 
 summary() {
