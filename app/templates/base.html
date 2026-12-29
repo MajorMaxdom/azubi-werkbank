@@ -14,11 +14,11 @@
 </style>
 {% endif %}
 {% else %}
-<link rel="stylesheet" href="/static/css/fonts.css">
-<link rel="stylesheet" href="/static/css/tokens.css">
+<link rel="stylesheet" href="{{ asset('css/fonts.css') }}">
+<link rel="stylesheet" href="{{ asset('css/tokens.css') }}">
 {% block theme %}{% endblock %}
-<link rel="stylesheet" href="/static/css/app.css">
-<script src="/static/js/theme.js"></script>
+<link rel="stylesheet" href="{{ asset('css/app.css') }}">
+<script src="{{ asset('js/theme.js') }}"></script>
 {% endif %}
 </head>
 <body class="{% block body_class %}{% endblock %}">

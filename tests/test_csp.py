@@ -135,7 +135,7 @@ def test_user_input_cannot_inject_script(pages):
 def test_fixture_covers_thread_and_review_history(pages):
     for name in ("anna /workbooks/demo", "boss /workbooks/demo/users/anna"):
         assert "data-thread-url=" in pages[name] and "Bewertungsverlauf (1)" in pages[name]
-        assert '<script src="/static/js/comments.js" defer></script>' in pages[name]
+        assert '<script src="/static/js/comments.js?v=' in pages[name]
     assert ">Rückfrage</span>" not in pages["boss /my-tasks?scope=all"]  # answered
     assert ">Antwort</span>" in pages["anna /my-tasks"]
 

@@ -227,7 +227,8 @@
   }
 
   function isEmptyTask(task) {
-    var answers = task.querySelectorAll("[data-answer]");
+    // The extra ("bonus") field does not count, as on the server.
+    var answers = task.querySelectorAll('[data-answer]:not([data-answer="bonus-answer"])');
     return answers.length > 0 && Array.prototype.every.call(answers, function (container) {
       return !filled(answerValue(container));
     });

@@ -48,8 +48,8 @@ EOF
 curl -sfL https://get.k3s.io | sh -
 
 git clone https://github.com/MajorMaxdom/azubi-werkbank && cd azubi-werkbank
-docker build -t azubi-werkbank:2.5.2 .
-docker save azubi-werkbank:2.5.2 | k3s ctr images import -
+docker build -t azubi-werkbank:2.6.0 .
+docker save azubi-werkbank:2.6.0 | k3s ctr images import -
 
 sed -i 's#newName: .*#newName: azubi-werkbank#' deploy/k8s/kustomization.yaml
 sed -i 's/werkbank.example.de/werkbank.test/g' deploy/k8s/config.yaml deploy/k8s/ingress.yaml

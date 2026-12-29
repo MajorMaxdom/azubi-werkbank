@@ -57,7 +57,7 @@ def test_apprentice_export_is_self_contained_snapshot(config):
     assert "Zeile 1\nZeile &lt;2&gt;</div>" in html
     assert 'value="Kette" checked disabled' in html
     assert "06.10.2026" in html and "05.10.2026" in html
-    assert "Erledigt am" in html and "Noch nicht erledigt" in html
+    assert "Noch nicht erledigt" in html and "Erledigt am" not in html  # redo
     assert "(keine Antwort)" in html
     assert 'class="hints" open' in html
     # Review result for the apprentice, but no trainer content.

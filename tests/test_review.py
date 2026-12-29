@@ -294,7 +294,7 @@ def test_overview_matrix(config):
     anna_row = html[html.index("Anna Azubi") : html.index("Ben Azubi")]
     assert 'class="port port-link is-lit"' in anna_row  # t1 done, not reviewed
     assert 'class="port port-link is-redo"' in anna_row  # t2 redo
-    assert "2 / 2" in anna_row
+    assert "1 / 2" in anna_row
     assert "1.1 Aufgabe eins – erledigt, noch nicht geprüft" in anna_row
 
 

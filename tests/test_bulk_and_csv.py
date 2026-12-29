@@ -231,8 +231,8 @@ def test_overview_csv_format_and_content(config):
         date_de = datetime.now().astimezone().strftime("%d.%m.%Y")
         assert t1[0] == "Anna Azubi" and t1[3] == "M-01" and t1[5] == "Aufgabe eins"
         assert t1[6] == "Nacharbeiten"
-        assert t1[7] == date_de and t1[9] == date_de
-        assert re.fullmatch(r"\d\d\.\d\d\.\d{4}", t1[7])
+        assert t1[7] == "" and t1[9] == date_de  # "redo" removed the tick
+        assert re.fullmatch(r"\d\d\.\d\d\.\d{4}", t1[9])
         assert t1[8] == "Chefin Boss"
         assert t1[10] == '\'=HYPERLINK("http://evil","x")'
         assert t1[11] == "Kai Schulz"

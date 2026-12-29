@@ -14,4 +14,4 @@ configMapGenerator:
 images:
   - name: azubi-werkbank
     newName: registry.example.de/azubi-werkbank
-    newTag: "2.5.2"
+    newTag: "2.6.0"

@@ -4,6 +4,19 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.6.0] - 2026-12-29
+
+### Changed
+- "Nacharbeiten" removes the apprentice's tick. Ticking the task again puts it
+  on the Fachbetreuer's list as reworked.
+- Overview: "done, not yet checked" is blue, "checked - ok" stays green.
+- Editor: the link back to the workbook list stays in the sticky bar.
+- CSS and JavaScript addresses carry the version, so browsers load the new files
+  after an update.
+
+### Fixed
+- Ticking a task with only the extra field filled now shows why it is refused.
+
 ## [2.5.2] - 2026-12-29
 
 ### Security

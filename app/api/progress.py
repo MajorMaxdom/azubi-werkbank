@@ -355,6 +355,11 @@ async def patch_review(
         changed = old is not None and (old.status, old.comment) != (data.status, data.comment)
         if changed and (clearing or not is_ongoing_edit(old, data.status, identity.username, now)):
             tp.review_history.append(old)
+        # "Nacharbeiten" hands the task back: the tick goes, and ticking it again
+        # puts it on the Fachbetreuer's list. Saving "redo" again after a rework
+        # hands it back once more.
+        if data.status == "redo" and (old is None or old.status != "redo" or needs_check(tp)):
+            tp.done, tp.done_at = False, None
         if clearing:
             tp.review = None
         else:

@@ -29,7 +29,7 @@ from app.loader import CatalogError, Entry
 from app.mail import notify
 from app.models.catalog import ID_PATTERN
 from app.models.users import EMAIL_PATTERN, User
-from app.progress import CorruptProgress, needs_check
+from app.progress import CorruptProgress, needs_check, task_state
 from app.renderer import german_date, local_now
 from app.theme import contrast_warnings
 
@@ -562,13 +562,8 @@ class OverviewSection:
 
 
 def _cell_state(tp) -> str:
-    if tp is not None and tp.review is not None and tp.review.status == "redo":
-        return "redo"
-    if tp is not None and tp.done:
-        if tp.review is not None and tp.review.status == "ok" and not needs_check(tp):
-            return "ok"
-        return "done"
-    return "open"
+    state = task_state(tp)
+    return "done" if state in ("waiting", "recheck") else state
 
 
 def overview_sections(request: Request) -> list[OverviewSection]:

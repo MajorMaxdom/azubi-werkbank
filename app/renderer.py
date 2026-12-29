@@ -20,6 +20,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markdown_it import MarkdownIt
 from markupsafe import Markup
 
+from app import __version__
 from app.i18n import ROOT, Translator, get_translator
 from app.models.catalog import DURATION_PATTERN, Catalog, Day, Module, Task
 from app.models.progress import Progress, TaskProgress
@@ -222,6 +223,11 @@ def _icon_svg(name: str) -> str:
     )
 
 
+def asset_url(path: str) -> str:
+    """Address of a static file, changing with every release."""
+    return f"/static/{path}?v={__version__}"
+
+
 def icon(name: str) -> Markup:
     return Markup(_icon_svg(name))
 
@@ -235,6 +241,7 @@ def create_environment(t: Translator | None = None) -> Environment:
     )
     env.globals["t"] = t or get_translator()
     env.globals["icon"] = icon
+    env.globals["asset"] = asset_url
     env.filters["md"] = render_markdown
     env.filters["md_inline"] = render_markdown_inline
     env.filters["textarea_rows"] = textarea_rows

@@ -38,7 +38,7 @@ def test_apprentice_sees_all_tasks_with_status_and_supervisor(config):
         assert 'href="/workbooks/demo#task-t1"' in html and 'href="/workbooks/demo#task-t2"' in html
         assert "Nacharbeiten" in html and "Bitte ergänzen" in html
         assert "Chefin Boss" in html and "Kai Schulz" in html
-        assert "1 von 2 erledigt" in html
+        assert "0 von 2 erledigt" in html
         assert "GEHEIM" not in html
 
         open_only = anna.get("/my-tasks?filter=open").text

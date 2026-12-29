@@ -90,6 +90,7 @@ trainer:
   status_none: "— Status —"
   status_ok: OK
   status_redo: Nacharbeiten
+  recheck: Nachgearbeitet – erneut prüfen
   comment: Kommentar
   comment_placeholder: "Kommentar / Feedback …"
 
