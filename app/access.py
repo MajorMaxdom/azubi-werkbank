@@ -2,8 +2,9 @@
 
 Apprentices see the workbooks assigned to them. Coordinators see everything (as do
 Fachbetreuer while no coordinator exists, see ``app.auth.may_admin``). A
-Fachbetreuer sees a workbook they are responsible for: as its ``owner``, or as
-Fachbetreuer of at least one apprentice who currently has it. In such a workbook
+Fachbetreuer sees a workbook they are responsible for: assigned to it by a
+coordinator (``manages``), as its ``owner``, or as Fachbetreuer of at least one
+apprentice who currently has it. In such a workbook
 they see every apprentice who has it, so they can stand in for each other.
 """
 
@@ -23,7 +24,7 @@ def may_view(request: Request, identity: Identity, workbook_id: str) -> bool:
     if catalog is None:
         return False
     me = identity.username
-    if catalog.workbook.owner == me:
+    if catalog.workbook.owner == me or workbook_id in identity.user.manages:
         return True
     for user in request.app.state.users.all().values():
         if user.role != "apprentice" or not user.active or not user.may_open(workbook_id):

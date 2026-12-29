@@ -64,9 +64,12 @@ def _entry(request: Request, workbook_id: str):
 
 
 def may_edit(request: Request, catalog: Catalog | None, identity: Identity) -> bool:
-    """A workbook with a responsible Fachbetreuer is edited by them or a coordinator."""
+    """A workbook with an owner is edited by them, by Fachbetreuer assigned to it
+    or by a coordinator."""
     owner = catalog.workbook.owner if catalog else None
     if owner is None or identity.can_admin or owner == identity.username:
+        return True
+    if catalog.workbook.id in identity.user.manages:
         return True
     user = request.app.state.users.get(owner)
     return user is None or not user.active or not user.is_staff

@@ -1,0 +1,19 @@
+{% extends "page.html" %}
+{% block title %}{{ t('admin.trainer_books.title', name=user.name) }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t('admin.trainer_books.title', name=user.name) }}</h1>
+<p class="page-intro">{{ t('admin.trainer_books.intro') }}</p>
+<form method="post" action="/admin/users/{{ username }}/workbooks" class="panel form-stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <fieldset class="field">
+    <legend class="micro-label">{{ t('admin.users.workbooks') }}</legend>
+    {% for wid, cat in catalogs.items() %}
+    <label class="option"><input type="checkbox" name="workbooks" value="{{ wid }}"{% if wid in user.manages %} checked{% endif %}><span>{{ cat.workbook.title }} <span class="mono">({{ wid }})</span></span></label>
+    {% else %}
+    <p class="field-hint">{{ t('admin.users.no_catalogs') }}</p>
+    {% endfor %}
+  </fieldset>
+  <button type="submit" class="button">{{ t('admin.users.save') }}</button>
+</form>
+<p class="page-actions"><a class="button button-quiet" href="/admin/users">{{ t('admin.users.back') }}</a></p>
+{% endblock %}

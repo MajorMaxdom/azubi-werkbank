@@ -428,8 +428,9 @@ These replace the statements above where they differ.
 - **Roles:** `coordinator` > `trainer` > `apprentice`. Coordinators administer
   users and assignments and may review like trainers. While no active
   coordinator exists, trainers keep the administration.
-- **Visibility:** a Fachbetreuer sees only workbooks they own or supervise an
-  apprentice in, and there all apprentices who have the workbook
+- **Visibility:** a Fachbetreuer sees only workbooks they are assigned to
+  (`manages` in `users.yaml`, set by coordinators; may also edit them), own or
+  supervise an apprentice in, and there all apprentices who have the workbook
   (`app/access.py`). Coordinators see everything.
 - **Structure:** catalogs list `modules`; `days` is still accepted. Numbers are
   `<module>.<task>`.

@@ -36,6 +36,7 @@ class User(Strict):
     workbooks: list[Id] | None = None  # None = all workbooks
     active: bool = True
     supervisors: dict[Id, Supervision] = {}
+    manages: list[Id] = []  # Fachbetreuer: workbooks they are assigned to
 
     @property
     def is_staff(self) -> bool:

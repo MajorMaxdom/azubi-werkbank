@@ -5,7 +5,15 @@ from __future__ import annotations
 import shutil
 
 from app.auth import UserDirectory
-from tests.conftest import ORIGIN, ROOT, add_user, make_config, open_client
+from tests.conftest import (
+    ORIGIN,
+    ROOT,
+    add_user,
+    csrf_from,
+    make_config,
+    open_client,
+    second_client,
+)
 
 WID = "linux-basics"
 PAGES = (
@@ -76,3 +84,28 @@ def test_coordinator_sees_everything(tmp_path):
     with open_client(_setup(tmp_path), "koord") as client:
         for url in PAGES:
             assert client.get(url).status_code == 200, url
+
+
+def test_coordinator_assigns_a_workbook_without_apprentices(tmp_path):
+    config = _setup(tmp_path)
+    shutil.copy(ROOT / "workbooks" / "_template.yaml", config.paths.workbooks / "empty.yaml")
+    text = (config.paths.workbooks / "empty.yaml").read_text(encoding="utf-8")
+    text = text.replace("id: example-workbook", "id: empty")
+    (config.paths.workbooks / "empty.yaml").write_text(text, encoding="utf-8")
+    with open_client(config, "koord") as koord:
+        assert koord.get("/workbooks/empty").status_code == 200
+        fremd = second_client(koord, "fremd")
+        assert fremd.get("/admin/editor/empty").status_code == 404
+
+        page = koord.get("/admin/users/fremd/workbooks")
+        response = koord.post(
+            "/admin/users/fremd/workbooks",
+            data={"csrf_token": csrf_from(page.text), "workbooks": ["empty"]},
+            headers=ORIGIN,
+            follow_redirects=False,
+        )
+        assert response.status_code == 303
+        assert fremd.get("/admin/editor/empty").status_code == 200
+        assert fremd.get("/workbooks/empty").status_code == 200
+        assert fremd.get(f"/workbooks/{WID}").status_code == 404
+        assert fremd.get("/admin/users/fremd/workbooks").status_code == 403
