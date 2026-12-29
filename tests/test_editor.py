@@ -306,7 +306,7 @@ def test_editor_pages_render(config):
         index = boss.get("/admin/editor").text
         assert 'href="/admin/editor/demo"' in index
         page = boss.get("/admin/editor/demo").text
-        assert 'data-editor="demo"' in page and 'src="/static/js/editor.js"' in page
+        assert 'data-editor="demo"' in page and 'src="/static/js/editor.js?v=' in page
 
 
 # ------------------------------------------------------------------ unit helpers

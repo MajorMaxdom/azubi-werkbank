@@ -326,7 +326,7 @@ def task_state(tp) -> str:
         return "open"
     review = tp.review
     if review is not None and review.status == "redo":
-        return "redo"
+        return "recheck" if needs_check(tp) else "redo"
     if not tp.done:
         return "open"
     if review is None or review.status is None:

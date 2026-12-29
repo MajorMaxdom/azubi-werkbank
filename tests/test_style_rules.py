@@ -60,7 +60,7 @@ def test_templates_have_no_inline_style_or_script(path):
     assert not re.search(r"\son[a-z]+=", html)
     # Scripts only as external files (CSP: script-src 'self').
     for tag in re.findall(r"<script[^>]*>", html):
-        assert re.search(r'\ssrc="/static/js/[a-z0-9-]+\.js"', tag), tag
+        assert re.search(r"\ssrc=\"\{\{ asset\('js/[a-z0-9-]+\.js'\) \}\}\"", tag), tag
     assert not re.search(r"<script[^>]*>\s*[^<\s]", html)
 
 

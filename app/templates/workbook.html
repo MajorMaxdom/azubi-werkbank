@@ -146,8 +146,8 @@
   {% if wb.meta.footer %}<footer class="doc-foot">{{ wb.meta.footer }}</footer>{% endif %}
 </main>
 {% if not static %}
-<script src="/static/js/events.js" defer></script>
-<script src="/static/js/autosave.js" defer></script>
-<script src="/static/js/comments.js" defer></script>
+<script src="{{ asset('js/events.js') }}" defer></script>
+<script src="{{ asset('js/autosave.js') }}" defer></script>
+<script src="{{ asset('js/comments.js') }}" defer></script>
 {% endif %}
 {% endblock %}

@@ -73,9 +73,9 @@ def test_workbook_page(config):
         response = client.get("/workbooks/demo")
     assert response.status_code == 200
     html = response.text
-    assert '<link rel="stylesheet" href="/static/css/tokens.css">' in html
+    assert '<link rel="stylesheet" href="/static/css/tokens.css?v=' in html
     assert "theme.css" not in html  # no stylesheet defined
-    assert 'src="/static/js/events.js"' in html
+    assert 'src="/static/js/events.js?v=' in html
     assert "data-update-banner hidden" in html
 
 

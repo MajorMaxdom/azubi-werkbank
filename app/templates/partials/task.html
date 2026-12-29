@@ -80,6 +80,7 @@
   <div class="trainer">
     <div class="trainer-top">
       <span class="micro-label trainer-head">{{ t('trainer.heading') }}</span>
+      {% if rv and rv.status == 'redo' and tp.done and tp.updated_at and rv.reviewed_at and tp.updated_at > rv.reviewed_at %}<strong class="trainer-recheck">{{ t('trainer.recheck') }}</strong>{% endif %}
       {% if review and review.supervisors.get(task.id) %}<span class="trainer-owner">{{ t('review.supervisor', name=review.supervisors.get(task.id)) }}</span>{% endif %}
     </div>
     {% if task.trainer and task.trainer.expectations %}

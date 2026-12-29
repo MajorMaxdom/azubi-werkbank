@@ -1288,3 +1288,12 @@ details.thread:not(.has-comments) > summary { color: var(--muted); }
 .theme-toggle svg { display: block; width: 15px; height: 15px; }
 .theme-sun, :root[data-theme="dark"] .theme-moon { display: none; }
 :root[data-theme="dark"] .theme-sun { display: inline; }
+
+/* Overview: "done, not yet checked" must differ clearly from "checked - ok". */
+.overview-legend .port.is-lit:not(.is-ok):not(.is-foreign),
+.overview-table .port.is-lit:not(.is-ok):not(.is-foreign) {
+  background: var(--level-blue);
+  border-color: var(--level-blue);
+}
+.trainer-recheck { color: var(--level-blue); font-size: 13px; }
+.editor-back { margin-right: auto; }

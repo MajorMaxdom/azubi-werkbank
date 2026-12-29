@@ -3,12 +3,13 @@
 {% block content %}
 <div class="editor-top">
   <div>
-    <p><a href="/admin/editor">{{ t('editor.back') }}</a> · <a href="/workbooks/{{ workbook_id }}">{{ t('editor.open_workbook') }}</a> · <a href="/admin/editor/{{ workbook_id }}/assets">{{ t('assets_page.link') }}</a></p>
+    <p><a href="/workbooks/{{ workbook_id }}">{{ t('editor.open_workbook') }}</a> · <a href="/admin/editor/{{ workbook_id }}/assets">{{ t('assets_page.link') }}</a></p>
     <h1 class="page-title">{{ t('editor.edit_title', title=entry.catalog.workbook.title) }}</h1>
     <p class="page-intro">{{ t('editor.edit_intro', file=entry.path.name) }}</p>
   </div>
 </div>
 <div class="editor-bar">
+  <a class="editor-back" href="/admin/editor">{{ t('editor.back') }}</a>
   <span class="editor-status" data-editor-status role="status" aria-live="polite">{{ t('editor.loading') }}</span>
   <button type="button" class="button button-quiet" data-editor-preview disabled>{{ t('editor.preview') }}</button>
   <button type="button" class="button" data-editor-save disabled>{{ t('editor.save') }}</button>
@@ -25,4 +26,4 @@
   <button type="button" class="button" data-editor-save disabled>{{ t('editor.save') }}</button>
 </div>
 {% endblock %}
-{% block scripts %}<script src="/static/js/editor.js" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ asset('js/editor.js') }}" defer></script>{% endblock %}
