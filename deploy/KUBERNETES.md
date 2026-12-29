@@ -15,39 +15,8 @@ import it directly. On a fresh Debian or Ubuntu VM (about 2 CPUs, 4 GB), as root
 
 ```sh
 apt update && apt install -y curl git docker.io openssl
-curl -sfL https://get.k3s.io | sh -
-
-git clone https://github.com/MajorMaxdom/azubi-werkbank && cd azubi-werkbank
-docker build -t azubi-werkbank:2.5.2 .
-docker save azubi-werkbank:2.5.2 | k3s ctr images import -
-
-sed -i 's#newName: .*#newName: azubi-werkbank#' deploy/k8s/kustomization.yaml
-sed -i 's/werkbank.example.de/werkbank.test/g' deploy/k8s/config.yaml deploy/k8s/ingress.yaml
-
-openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=werkbank.test \
-  -addext "subjectAltName=DNS:werkbank.test" -keyout /root/wb.key -out /root/wb.crt
-k3s kubectl apply -f deploy/k8s/namespace.yaml
-k3s kubectl -n werkbank create secret tls werkbank-tls --cert=/root/wb.crt --key=/root/wb.key
-k3s kubectl apply -k deploy/k8s
-k3s kubectl -n werkbank rollout status deploy/werkbank
-k3s kubectl -n werkbank exec deploy/werkbank -- \
-  werkbank user add admin --name "Test Admin" --role coordinator
-```
-
-On your own computer add `<IP of the VM> werkbank.test` to `/etc/hosts` and open
-the printed invite link. The certificate warning is expected. k3s uses Traefik,
-which ignores the nginx annotation in `ingress.yaml`.
-
-### Keep the client addresses (needed for real use)
-
-With the k3s defaults the app sees `10.42.0.1` for everyone, so all users share
-one login limit. To check, enter a wrong password and run
-`k3s kubectl -n werkbank logs deploy/werkbank | grep login_failed`.
-The k3s load balancer loses the address: switch it off and let Traefik listen on
-ports 80 and 443 itself. If `/etc/rancher/k3s/config.yaml` already exists, add
-the `disable` entry to it instead of overwriting.
-
-```sh
+# keep the client addresses (see below); must exist before k3s starts
+mkdir -p /etc/rancher/k3s /var/lib/rancher/k3s/server/manifests
 cat > /etc/rancher/k3s/config.yaml <<'EOF'
 disable:
   - servicelb
@@ -76,10 +45,38 @@ spec:
         maxSurge: 0
 EOF
 
-systemctl restart k3s
+curl -sfL https://get.k3s.io | sh -
+
+git clone https://github.com/MajorMaxdom/azubi-werkbank && cd azubi-werkbank
+docker build -t azubi-werkbank:2.5.2 .
+docker save azubi-werkbank:2.5.2 | k3s ctr images import -
+
+sed -i 's#newName: .*#newName: azubi-werkbank#' deploy/k8s/kustomization.yaml
+sed -i 's/werkbank.example.de/werkbank.test/g' deploy/k8s/config.yaml deploy/k8s/ingress.yaml
+
+openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=werkbank.test \
+  -addext "subjectAltName=DNS:werkbank.test" -keyout /root/wb.key -out /root/wb.crt
+k3s kubectl apply -f deploy/k8s/namespace.yaml
+k3s kubectl -n werkbank create secret tls werkbank-tls --cert=/root/wb.crt --key=/root/wb.key
+k3s kubectl apply -k deploy/k8s
+k3s kubectl -n werkbank rollout status deploy/werkbank
+k3s kubectl -n werkbank exec deploy/werkbank -- \
+  werkbank user add admin --name "Test Admin" --role coordinator
 ```
 
-Tested with k3s v1.37.4 on a single node.
+On your own computer add `<IP of the VM> werkbank.test` to `/etc/hosts` and open
+the printed invite link. The certificate warning is expected. k3s uses Traefik,
+which ignores the nginx annotation in `ingress.yaml`.
+
+### Client addresses
+
+The two files written before k3s is installed keep the real client addresses.
+The k3s load balancer would replace them with `10.42.0.1`, and all users would
+share one login limit, so it is switched off and Traefik listens on ports 80 and
+443 itself. On a k3s that is already installed, add the two files (merge the
+`disable` entry into an existing `config.yaml`) and run `systemctl restart k3s`.
+To check, enter a wrong password and look at `ip=` in
+`k3s kubectl -n werkbank logs deploy/werkbank | grep login_failed`.
 
 If something fails: `k3s kubectl -n werkbank get pods` and
 `k3s kubectl -n werkbank logs deploy/werkbank`.
