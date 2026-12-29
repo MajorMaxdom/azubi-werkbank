@@ -24,13 +24,7 @@
     <li>{{ t('user_delete.item_no_progress') }}</li>
     {% endif %}
     {% if summary.supervised %}
-    <li>{{ t('user_delete.item_supervisors') }}
-      <ul class="delete-list">
-        {% for other, name, count in summary.supervised %}
-        <li>{{ name }} <span class="mono">({{ other }})</span> – {{ t('user_delete.supervisor_count', count=count) }}</li>
-        {% endfor %}
-      </ul>
-    </li>
+    <li>{{ t('user_delete.item_supervisors', count=summary.supervised) }}</li>
     {% endif %}
   </ul>
 </div>

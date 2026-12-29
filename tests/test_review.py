@@ -251,7 +251,7 @@ def test_signoff_disabled_workbook(config):
 
 def test_review_view_shows_supervisor_and_orphans(config):
     set_supervisors(config, "    supervisors:\n      demo:\n        default: boss\n"
-                            "        tasks:\n          t2: kai\n")  # fmt: skip
+                            "        tasks:\n          t1: boss\n          t2: kai\n")  # fmt: skip
     with open_client(config, "boss") as trainer:
         anna = second_client(trainer, "anna")
         patch(anna, f"{API}/tasks/t2", {"answers": {"a1": "Altlast"}})
@@ -300,7 +300,7 @@ def test_overview_matrix(config):
 
 def test_meine_azubis(config):
     set_supervisors(config, "    supervisors:\n      demo:\n        default: boss\n"
-                            "        tasks:\n          t2: kai\n")  # fmt: skip
+                            "        tasks:\n          t1: boss\n          t2: kai\n")  # fmt: skip
     with open_client(config, "boss") as boss:
         anna = second_client(boss, "anna")
         kai = second_client(boss, "kai")
@@ -312,7 +312,7 @@ def test_meine_azubis(config):
         assert 'href="/workbooks/demo/users/anna"' in boss_home
         assert "nur Aufgaben 1.1" in boss_home
         assert "1 Aufgabe zu prüfen" in boss_home
-        assert "Ben Azubi" not in boss_home
+        assert "Ben Azubi" in boss_home  # every apprentice of the workbook
 
         kai_home = kai.get("/").text
         assert "nur Aufgaben 1.2" in kai_home

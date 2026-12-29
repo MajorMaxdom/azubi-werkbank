@@ -289,6 +289,10 @@ sudo systemctl restart werkbank
 Read `CHANGELOG.md` before updating. Catalog and user changes never need a
 restart.
 
+**Updating from 1.x to 2.0:** back up first. The first start converts
+`users.yaml` to the new permission model, see
+[`docs/PERMISSIONS.md`](../docs/PERMISSIONS.md#updating-from-1x).
+
 **Updating from 1.12 or older:** back up first (section 9), then name the first
 Ausbildungskoordinator. Running the installer again does not change roles.
 

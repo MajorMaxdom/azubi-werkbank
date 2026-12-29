@@ -9,6 +9,7 @@
 <p class="form-error" role="alert">{{ t('admin.users.file_error', message=users_error) }}</p>
 {% endif %}
 {% if error %}<p class="form-error" role="alert">{{ t(error) }}</p>{% endif %}
+{% for title in unsupervised %}<p class="form-error" role="alert">{{ t('admin.users.warn_unsupervised', workbook=title) }}</p>{% endfor %}
 {% if deleted %}<p class="form-success" role="status">{{ t('user_delete.deleted', name=deleted.name, username=deleted.username) }}</p>{% endif %}
 
 {% if invite %}
@@ -50,15 +51,12 @@
           </form>
         </td>
         <td class="mono">
-          {% if row.user.role == 'trainer' %}{{ row.user.manages | join(', ') or t('admin.users.no_workbooks') }}{% elif row.user.is_staff or row.user.workbooks is none %}{{ t('admin.users.all_workbooks') }}{% else %}{{ row.user.workbooks | join(', ') or t('admin.users.no_workbooks') }}{% endif %}
-          {% for wid, sup in row.user.supervisors.items() %}
-          <div class="supervision">{{ t('admin.users.supervisor_line', workbook=wid, user=sup.default or t('admin.users.nobody')) }}{% if sup.tasks %} {{ t('admin.users.supervisor_tasks', count=sup.tasks | length) }}{% endif %}</div>
-          {% endfor %}
+          {% if row.user.role == 'coordinator' %}{{ t('admin.users.all_workbooks') }}{% elif row.user.role == 'trainer' %}{{ row.user.manages | join(', ') or t('admin.users.no_workbooks') }}{% else %}{{ row.user.workbooks | default([], true) | join(', ') or t('admin.users.no_workbooks') }}{% endif %}
         </td>
         <td><span class="status status-{{ row.status }}">{{ row.status_label }}</span></td>
         <td class="actions">
           {% if row.user.role == 'apprentice' %}<a class="button button-quiet" href="/admin/users/{{ row.username }}">{{ t('admin.users.edit') }}</a>{% endif %}
-          {% if row.user.role == 'trainer' %}<a class="button button-quiet" href="/admin/users/{{ row.username }}/workbooks">{{ t('admin.users.assign_workbooks') }}</a>{% endif %}
+          {% if row.user.is_staff %}<a class="button button-quiet" href="/admin/users/{{ row.username }}/workbooks">{{ t('admin.users.assign_workbooks') }}</a>{% endif %}
           {% if row.user.is_staff and identity.username != row.username %}
           <form method="post" action="/admin/users/{{ row.username }}/role" class="inline-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

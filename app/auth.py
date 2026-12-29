@@ -56,7 +56,6 @@ MAX_PASSWORD_LENGTH = 1024
 SESSION_REFRESH_SECONDS = 5 * 60
 IP_MAX_FAILURES = 20
 IP_WINDOW_SECONDS = 15 * 60
-UNCHANGED: Any = object()  # sentinel for UserDirectory.assign_supervisors
 
 
 def is_valid_username(value: str | None) -> bool:
@@ -164,193 +163,120 @@ class UserDirectory:
 
         self._modify(change)
 
-    def update_apprentice(
-        self,
-        username: str,
-        *,
-        name: str,
-        workbooks: list[str] | None,
-        supervisors: dict[str, tuple[str | None, dict[str, str]]],
-        managed: Iterable[str],
-    ) -> None:
-        """Update name, workbook list and Fachbetreuer assignment of an apprentice.
+    def task_supervisor(self, workbook_id: str, task_id: str) -> str | None:
+        with self._lock:
+            return self._data.task_supervisors.get(workbook_id, {}).get(task_id)
 
-        Only the workbooks in ``managed`` are rewritten in ``supervisors``; entries
-        for other workbooks (e.g. a catalog that is currently missing) are kept.
-        """
+    def task_supervisors(self, workbook_id: str) -> dict[str, str]:
+        with self._lock:
+            return dict(self._data.task_supervisors.get(workbook_id, {}))
+
+    def staff_for(self, workbook_id: str) -> list[str]:
+        """Active Fachbetreuer and coordinators entered for the workbook."""
+        return sorted(
+            name
+            for name, user in self.all().items()
+            if user.is_staff and user.active and workbook_id in user.manages
+        )
+
+    def responsible(self, workbook_id: str, task_id: str) -> list[str]:
+        """Who is in charge of a task: its own Fachbetreuer, else all of the workbook."""
+        staff = self.staff_for(workbook_id)
+        own = self.task_supervisor(workbook_id, task_id)
+        return [own] if own in staff else staff
+
+    def set_workbooks(self, username: str, name: str, workbooks: list[str]) -> None:
+        """Name and workbooks of an apprentice."""
 
         def change(users: CommentedMap) -> None:
             if username not in users:
                 raise KeyError(username)
-            entry = users[username]
-            entry["name"] = name
-            if workbooks:
-                seq = CommentedSeq(workbooks)
-                seq.fa.set_flow_style()
-                entry["workbooks"] = seq
-            else:
-                entry.pop("workbooks", None)
-            current = entry.get("supervisors") or CommentedMap()
-            for wid in managed:
-                default, tasks = supervisors.get(wid, (None, {}))
-                if not default and not tasks:
-                    current.pop(wid, None)
-                    continue
-                block = CommentedMap()
-                if default:
-                    block["default"] = default
-                if tasks:
-                    block["tasks"] = CommentedMap(tasks)
-                current[wid] = block
-            if current:
-                entry["supervisors"] = current
-            else:
-                entry.pop("supervisors", None)
+            users[username]["name"] = name
+            _set_list(users[username], "workbooks", workbooks)
 
         self._modify(change)
-
-    def remove(self, username: str) -> int:
-        """Delete the user and every Fachbetreuer assignment pointing to them.
-
-        Returns the number of removed assignments (workbook defaults and task
-        overrides in other users' ``supervisors``).
-        """
-        removed = 0
-
-        def change(users: CommentedMap) -> None:
-            nonlocal removed
-            if username not in users:
-                raise KeyError(username)
-            del users[username]
-            for entry in users.values():
-                if not isinstance(entry, CommentedMap):
-                    continue
-                removed += _drop_supervisor(entry, username)
-
-        self._modify(change)
-        return removed
-
-    def forget_workbook(self, workbook_id: str) -> list[str]:
-        """Remove ``workbook_id`` from every user's ``workbooks`` list and
-        ``supervisors``. Returns the usernames that changed.
-
-        A ``workbooks`` list that becomes empty stays as ``[]`` (no workbook);
-        dropping the key would mean "all workbooks".
-        """
-        changed: list[str] = []
-
-        def change(users: CommentedMap) -> None:
-            for username, entry in users.items():
-                if not isinstance(entry, CommentedMap):
-                    continue
-                touched = False
-                for key in ("workbooks", "manages"):
-                    books = entry.get(key)
-                    if isinstance(books, list) and workbook_id in books:
-                        books.remove(workbook_id)
-                        touched = True
-                supervisors = entry.get("supervisors")
-                if isinstance(supervisors, CommentedMap) and workbook_id in supervisors:
-                    del supervisors[workbook_id]
-                    if not supervisors:
-                        del entry["supervisors"]
-                    touched = True
-                if touched:
-                    changed.append(username)
-
-        self._modify(change)
-        return changed
 
     def set_manages(self, username: str, workbooks: list[str]) -> None:
         def change(users: CommentedMap) -> None:
             if username not in users:
                 raise KeyError(username)
-            if workbooks:
-                seq = CommentedSeq(workbooks)
-                seq.fa.set_flow_style()
-                users[username]["manages"] = seq
+            _set_list(users[username], "manages", workbooks)
+
+        self._modify(change)
+
+    def set_task_supervisors(self, workbook_id: str, tasks: dict[str, str]) -> None:
+        """Replace the per-task Fachbetreuer of one workbook."""
+
+        def change(doc: CommentedMap) -> None:
+            block = doc.get("task_supervisors") or CommentedMap()
+            if tasks:
+                block[workbook_id] = CommentedMap(tasks)
             else:
-                users[username].pop("manages", None)
+                block.pop(workbook_id, None)
+            _set_block(doc, "task_supervisors", block)
 
-        self._modify(change)
+        self._modify_document(change)
 
-    def assign_supervisors(
-        self,
-        workbook_id: str,
-        usernames: Iterable[str],
-        *,
-        default: str | None = UNCHANGED,
-        tasks: dict[str, str | None] | None = None,
-    ) -> None:
-        """Change the Fachbetreuer of one workbook for several users in ONE write.
+    def remove(self, username: str) -> int:
+        """Delete the user. Returns the number of tasks that lose their Fachbetreuer."""
+        removed = 0
 
-        ``default``: a trainer, ``None`` (nobody) or ``UNCHANGED``.
-        ``tasks``: task id -> trainer (set an override) or ``None`` (remove the
-        override, i.e. "same as workbook"). Overrides equal to the resulting
-        workbook default are dropped. Other workbooks and comments are kept.
-        """
-        names = list(usernames)
-        task_changes = tasks or {}
+        def change(doc: CommentedMap) -> None:
+            nonlocal removed
+            if username not in doc["users"]:
+                raise KeyError(username)
+            del doc["users"][username]
+            block = doc.get("task_supervisors") or CommentedMap()
+            for wid in list(block):
+                for task_id in [k for k, v in block[wid].items() if v == username]:
+                    del block[wid][task_id]
+                    removed += 1
+                if not block[wid]:
+                    del block[wid]
+            _set_block(doc, "task_supervisors", block)
 
-        def change(users: CommentedMap) -> None:
-            for username in names:
-                if username not in users:
-                    raise KeyError(username)
-            for username in names:
-                entry = users[username]
-                current = entry.get("supervisors")
-                if current is None:
-                    current = CommentedMap()
-                block = current.get(workbook_id)
-                if block is None:
-                    block = CommentedMap()
-                if default is not UNCHANGED:
-                    if default:
-                        if "default" in block:
-                            block["default"] = default
-                        else:
-                            block.insert(0, "default", default)
-                    else:
-                        block.pop("default", None)
-                overrides = block.get("tasks")
-                if overrides is None:
-                    overrides = CommentedMap()
-                for task_id, trainer in task_changes.items():
-                    if trainer:
-                        overrides[task_id] = trainer
-                    else:
-                        overrides.pop(task_id, None)
-                effective = block.get("default")
-                for task_id in [k for k, v in overrides.items() if v == effective]:
-                    del overrides[task_id]
-                if overrides:
-                    block["tasks"] = overrides
-                else:
-                    block.pop("tasks", None)
-                if block:
-                    current[workbook_id] = block
-                else:
-                    current.pop(workbook_id, None)
-                if current:
-                    entry["supervisors"] = current
-                else:
-                    entry.pop("supervisors", None)
+        self._modify_document(change)
+        return removed
 
-        self._modify(change)
+    def forget_workbook(self, workbook_id: str) -> list[str]:
+        """Remove a deleted workbook everywhere. Returns the usernames that changed."""
+        changed: list[str] = []
+
+        def change(doc: CommentedMap) -> None:
+            for username, entry in doc["users"].items():
+                if not isinstance(entry, CommentedMap):
+                    continue
+                for key in ("workbooks", "manages"):
+                    books = entry.get(key)
+                    if isinstance(books, list) and workbook_id in books:
+                        books.remove(workbook_id)
+                        changed.append(username)
+            block = doc.get("task_supervisors") or CommentedMap()
+            block.pop(workbook_id, None)
+            _set_block(doc, "task_supervisors", block)
+
+        self._modify_document(change)
+        return list(dict.fromkeys(changed))
 
     def _modify(self, change: Callable[[CommentedMap], None]) -> None:
+        self._modify_document(lambda doc: change(doc["users"]))
+
+    def _modify_document(self, change: Callable[[CommentedMap], None]) -> None:
         yaml = YAML()
         yaml.preserve_quotes = True
         yaml.indent(mapping=2, sequence=4, offset=2)
         with locked(self.path):
-            text = self.path.read_text(encoding="utf-8") if self.path.exists() else USERS_HEADER
+            new_file = not self.path.exists()
+            text = USERS_HEADER if new_file else self.path.read_text(encoding="utf-8")
             doc = yaml.load(text)
             if doc is None:
                 doc = CommentedMap()
                 doc.yaml_set_start_comment(USERS_HEADER.replace("# ", "").rstrip())
+            if new_file:
+                doc["version"] = 2
             if doc.get("users") is None:
                 doc["users"] = CommentedMap()
-            change(doc["users"])
+            change(doc)
             out = io.StringIO()
             yaml.dump(doc, out)
             new_text = out.getvalue()
@@ -358,6 +284,10 @@ class UserDirectory:
             mode = self.path.stat().st_mode & 0o777 if self.path.exists() else PRIVATE_FILE_MODE
             atomic_write(self.path, new_text, mode=mode)
         self.load()
+
+    def version(self) -> int:
+        with self._lock:
+            return self._data.version
 
     # ------------------------------------------------------------------ watching
 
@@ -379,31 +309,21 @@ class UserDirectory:
             await asyncio.to_thread(self.load)
 
 
-def _drop_supervisor(entry: CommentedMap, username: str) -> int:
-    """Remove ``username`` from one users.yaml entry's ``supervisors`` block."""
-    supervisors = entry.get("supervisors")
-    if not isinstance(supervisors, CommentedMap):
-        return 0
-    removed = 0
-    for wid in list(supervisors):
-        block = supervisors[wid]
-        if not isinstance(block, CommentedMap):
-            continue
-        if block.get("default") == username:
-            del block["default"]
-            removed += 1
-        tasks = block.get("tasks")
-        if isinstance(tasks, CommentedMap):
-            for task_id in [k for k, v in tasks.items() if v == username]:
-                del tasks[task_id]
-                removed += 1
-            if not tasks:
-                del block["tasks"]
-        if not block:
-            del supervisors[wid]
-    if not supervisors:
-        del entry["supervisors"]
-    return removed
+def _set_list(entry: CommentedMap, key: str, values: list[str]) -> None:
+    if values:
+        seq = CommentedSeq(values)
+        seq.fa.set_flow_style()
+        entry[key] = seq
+    else:
+        entry.pop(key, None)
+
+
+def _set_block(doc: CommentedMap, key: str, block: CommentedMap) -> None:
+    """A top-level mapping, kept above ``users``; dropped when empty."""
+    if not block:
+        doc.pop(key, None)
+    elif key not in doc:
+        doc.insert(list(doc).index("users"), key, block)
 
 
 def _short_error(exc: Exception) -> str:

@@ -102,6 +102,10 @@ def add_user(
     """Create a user directly in users.yaml + credentials (bypassing the UI)."""
     from app.auth import CredentialStore, UserDirectory, hash_password
 
+    # Test users start in a version 1 file, so the migration at app start gives
+    # apprentices without a list every catalog (and staff their assignments).
+    if not config.paths.users.exists():
+        config.paths.users.write_text("users: {}\n", encoding="utf-8")
     directory = UserDirectory(config.paths.users)
     directory.load()
     directory.add(username, name or username.title(), role, workbooks)

@@ -19,7 +19,7 @@ def config(tmp_path):
     text = config.paths.users.read_text().replace(
         "  anna:\n    name: Anna Azubi\n    role: apprentice\n",
         "  anna:\n    name: Anna Azubi\n    role: apprentice\n    supervisors:\n      demo:\n"
-        "        default: boss\n        tasks:\n          t2: kai\n",
+        "        default: boss\n        tasks:\n          t1: boss\n          t2: kai\n",
     )
     config.paths.users.write_text(text, encoding="utf-8")
     return config
@@ -131,7 +131,7 @@ def test_apprentice_supervisor_filter(config):
 
 
 def test_supervisor_filter_hidden_with_single_supervisor(config):
-    text = config.paths.users.read_text().replace("        tasks:\n          t2: kai\n", "")
+    text = config.paths.users.read_text().replace("          t2: kai\n", "")
     config.paths.users.write_text(text, encoding="utf-8")
     with open_client(config, "anna") as anna:
         html = anna.get("/my-tasks").text
@@ -139,24 +139,21 @@ def test_supervisor_filter_hidden_with_single_supervisor(config):
 
 
 def test_trainer_all_scope_with_supervisor_filter(config):
-    add_user(config, "ben", "apprentice", name="Ben Azubi")  # no Fachbetreuer assigned
+    add_user(config, "ben", "apprentice", name="Ben Azubi")
     with open_client(config, "boss") as boss:
+        # Per-task Fachbetreuer apply to every apprentice of the workbook.
         mine = boss.get("/my-tasks").text
         assert '<a href="/my-tasks" aria-current="page">Meine</a>' in mine
-        assert "Ben Azubi" not in mine and 'aria-label="Fachbetreuer"' not in mine
+        assert "Anna Azubi · Demo" in mine and "Ben Azubi · Demo" in mine
+        assert "task-t2" not in mine and 'aria-label="Fachbetreuer"' not in mine
 
         everyone = boss.get("/my-tasks?scope=all").text
         assert '<a href="/my-tasks?scope=all" aria-current="page">Alle Fachbetreuer</a>' in everyone
-        assert "Anna Azubi · Demo" in everyone and "Ben Azubi · Demo" in everyone
         assert 'href="/my-tasks?sup=kai&amp;scope=all">Kai Schulz</a>' in everyone
-        assert 'href="/my-tasks?sup=-&amp;scope=all">ohne Fachbetreuer</a>' in everyone
 
         kai = boss.get("/my-tasks?scope=all&sup=kai").text  # Vertretung für Kai
         assert 'href="/workbooks/demo/users/anna#task-t2"' in kai
-        assert "task-t1" not in kai and "Ben Azubi" not in kai
-
-        nobody = boss.get("/my-tasks?scope=all&sup=-").text
-        assert "Ben Azubi · Demo" in nobody and "Anna Azubi" not in nobody
+        assert "task-t1" not in kai and "Ben Azubi · Demo" in kai
 
 
 def test_apprentice_cannot_use_all_scope(config):

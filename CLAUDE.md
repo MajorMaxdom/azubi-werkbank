@@ -85,8 +85,8 @@ tests/
   Never take the acting username from the URL, query or request body.
 - Roles: coordinator, trainer, apprentice. User administration is for
   coordinators (trainers only while no coordinator exists).
-- Apprentices may only read/write their own progress. Trainers may read all
-  progress but only write `review` and `signoff` data. Both roles may append
+- Apprentices may only read/write their own progress. Trainers may read the
+  progress of workbooks they are entered for (`docs/PERMISSIONS.md`) and only write `review` and `signoff` data. Both roles may append
   messages to a task's question thread (`comments`); author and role always
   come from the session.
 - `trainer` content of catalogs (expectations, notes) is never sent to apprentices,

@@ -22,13 +22,13 @@
         <td class="mono">{{ entry.path.name }}</td>
         <td class="mono">{{ entry.catalog.workbook.version if entry.catalog else '' }}</td>
         <td>
-          {% if entry.catalog and not entry.conflict and may_edit(entry.catalog) %}
+          {% if entry.catalog and not entry.conflict %}
           <a class="button button-quiet" href="/admin/editor/{{ entry.catalog.workbook.id }}">{{ t('editor.edit') }}</a>
           <a class="button button-quiet" href="/admin/editor/{{ entry.catalog.workbook.id }}/assets">{{ t('assets_page.link') }}</a>
-          <a class="button button-quiet" href="/admin/editor/{{ entry.catalog.workbook.id }}/delete">{{ t('editor_delete.button') }}</a>
+          {% if identity.can_admin %}<a class="button button-quiet" href="/admin/editor/{{ entry.catalog.workbook.id }}/delete">{{ t('editor_delete.button') }}</a>{% endif %}
           {% if entry.errors %}<span class="field-hint">{{ t('editor.has_errors') }}</span>{% endif %}
           {% else %}
-          <span class="field-hint">{{ t('editor.not_owner' if entry.catalog and not entry.conflict else 'editor.not_editable') }}</span>
+          <span class="field-hint">{{ t('editor.not_editable') }}</span>
           {% endif %}
         </td>
       </tr>

@@ -272,9 +272,9 @@ def validate_header(fields: list[HeaderField], values: dict[str, object]) -> dic
 # --------------------------------------------------------------------------- review helpers
 
 
-def responsible_tasks(user, workbook_id: str, trainer: str, task_ids: list[str]) -> list[str]:
-    """Task ids of ``user``'s workbook for which ``trainer`` is the Fachbetreuer."""
-    return [tid for tid in task_ids if user.supervisor_for(workbook_id, tid) == trainer]
+def responsible_tasks(users, workbook_id: str, trainer: str, task_ids: list[str]) -> list[str]:
+    """Task ids of the workbook ``trainer`` is in charge of (``UserDirectory.responsible``)."""
+    return [tid for tid in task_ids if trainer in users.responsible(workbook_id, tid)]
 
 
 def needs_check(tp) -> bool:

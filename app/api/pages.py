@@ -12,7 +12,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 
-from app.access import may_view, may_view_apprentice
+from app.access import may_view
 from app.api.common import render
 from app.auth import Forbidden, Identity, get_current_user
 from app.csv_export import build_csv, csv_response
@@ -87,7 +87,7 @@ def assignments_for(request: Request, trainer: str) -> list[Assignment]:
             if view is None:
                 continue
             task_ids = list(view.tasks_by_id)
-            mine = responsible_tasks(user, wid, trainer, task_ids)
+            mine = responsible_tasks(request.app.state.users, wid, trainer, task_ids)
             if not mine:
                 continue
             progress = store.load(wid, username)
@@ -104,6 +104,18 @@ def assignments_for(request: Request, trainer: str) -> list[Assignment]:
                     numbers=[view.tasks_by_id[tid].number for tid in mine],
                 )
             )
+    return result
+
+
+def supervisor_names(request: Request, workbook_id: str, task_ids) -> dict[str, str]:
+    """task id -> display names of the Fachbetreuer in charge."""
+    users = request.app.state.users
+    names = display_names(request)
+    result = {}
+    for task_id in task_ids:
+        found = users.responsible(workbook_id, task_id)
+        if found:
+            result[task_id] = ", ".join(names.get(n, n) for n in found)
     return result
 
 
@@ -156,15 +168,9 @@ def review(request: Request, workbook_id: str, username: str, identity: CurrentU
     user = request.app.state.users.get(username) if _ID_RE.fullmatch(username) else None
     if user is None or user.role != "apprentice" or not user.may_open(workbook_id):
         raise HTTPException(status_code=404)
-    if not may_view_apprentice(request, identity, workbook_id, username):
-        raise HTTPException(status_code=404)
     progress = request.app.state.progress.load(workbook_id, username)
     names = display_names(request)
-    supervisors = {}
-    for tid in view.tasks_by_id:
-        sup = user.supervisor_for(workbook_id, tid)
-        if sup:
-            supervisors[tid] = names.get(sup, sup)
+    supervisors = supervisor_names(request, workbook_id, view.tasks_by_id)
     context = ReviewContext(
         username=username,
         user=user,
@@ -204,8 +210,8 @@ def upload(
     request: Request, workbook_id: str, username: str, name: str, identity: CurrentUser
 ) -> FileResponse:
     """An image from an answer: only for its owner and for staff."""
-    allowed = username == identity.username or may_view_apprentice(
-        request, identity, workbook_id, username
+    allowed = username == identity.username or (
+        identity.is_trainer and may_view(request, identity, workbook_id)
     )
     if not (
         allowed
@@ -245,8 +251,6 @@ def export(request: Request, workbook_id: str, identity: CurrentUser, user: str 
         target = users.get(user) if _ID_RE.fullmatch(user) else None
         if target is None or target.role != "apprentice" or not target.may_open(workbook_id):
             raise HTTPException(status_code=404)
-        if not may_view_apprentice(request, identity, workbook_id, user):
-            raise HTTPException(status_code=404)
         username, display = user, target.name
     elif identity.is_trainer:
         username, display = None, ""
@@ -257,11 +261,7 @@ def export(request: Request, workbook_id: str, identity: CurrentUser, user: str 
     names = display_names(request)
     if identity.is_trainer and username:
         target = users.get(username)
-        supervisors = {}
-        for tid in view.tasks_by_id:
-            sup = target.supervisor_for(workbook_id, tid)
-            if sup:
-                supervisors[tid] = names.get(sup, sup)
+        supervisors = supervisor_names(request, workbook_id, view.tasks_by_id)
         review = ReviewContext(
             username=username,
             user=target,
@@ -307,7 +307,7 @@ class TaskRow:
     state_label: str
     done_at: object
     supervisor: str
-    supervisor_id: str  # username, "" when nobody is assigned
+    supervisor_ids: list[str]  # usernames, [""] when nobody is assigned
     comment: str
     link: str
     apprentice: str = ""  # display name of the apprentice
@@ -362,7 +362,7 @@ def task_rows(
                     continue
                 tp = progress.tasks.get(tv.task.id)
                 state = task_state(tp)
-                sup = user.supervisor_for(wid, tv.task.id)
+                sups = request.app.state.users.responsible(wid, tv.task.id)
                 review = tp.review if tp else None
                 reviewer = review.reviewed_by if review else None
                 rows.append(
@@ -374,8 +374,8 @@ def task_rows(
                         state=state,
                         state_label=t(STATE_KEYS[state]),
                         done_at=tp.done_at if tp and tp.done else None,
-                        supervisor=names.get(sup, sup) if sup else "",
-                        supervisor_id=sup or "",
+                        supervisor=", ".join(names.get(n, n) for n in sups),
+                        supervisor_ids=sups or [""],
                         comment=review.comment if review else "",
                         link=f"{base}#task-{tv.task.id}",
                         apprentice=user.name,
@@ -465,7 +465,7 @@ def _trainer_groups(request: Request, identity: Identity, everyone: bool) -> lis
         if user.role != "apprentice" or not user.active:
             continue
         for wid in registry.catalogs():
-            visible = user.may_open(wid) and may_view_apprentice(request, identity, wid, username)
+            visible = user.may_open(wid) and may_view(request, identity, wid)
             view = registry.view(wid) if visible else None
             if view is None:
                 continue
@@ -513,7 +513,7 @@ def my_task_groups(
     # "all Fachbetreuer" view of Fachbetreuer.
     names = {n: u.name for n, u in request.app.state.users.all().items()}
     present = sorted(
-        {r.supervisor_id for g in groups for r in g.rows},
+        {u for g in groups for r in g.rows for u in r.supervisor_ids},
         key=lambda u: (u == "", names.get(u, u).lower()),
     )
     show_sup_filter = everyone or (not identity.is_trainer and len(present) > 1)
@@ -542,7 +542,7 @@ def my_task_groups(
             ]
         if sup:
             wanted = "" if sup == NO_SUPERVISOR else sup
-            g.rows = [r for r in g.rows if r.supervisor_id == wanted]
+            g.rows = [r for r in g.rows if wanted in r.supervisor_ids]
     if filtered:
         groups = [g for g in groups if g.rows]
     return MyTasks(groups, active, sup, scope, everyone, filtered, sup_links)

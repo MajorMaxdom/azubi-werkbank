@@ -59,7 +59,7 @@ def test_confirmation_page_shows_impact(config):
         assert 'href="/admin/editor/demo/delete"' in boss.get("/admin/editor").text
     assert "Katalogdatei demo.yaml" in page
     assert "1 Azubi hat bereits Antworten" in page
-    assert "Zuordnungen werden bei 2 Nutzern entfernt: Anna Azubi, Ben Azubi" in page
+    assert "Zuordnungen werden bei 3 Nutzern entfernt: Anna Azubi, Ben Azubi, Chefin Boss" in page
     assert "1 Bild gehört zu diesem Heft." in page
     assert 'name="delete_progress"' in page and 'name="delete_assets"' in page
 

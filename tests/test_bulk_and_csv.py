@@ -127,133 +127,49 @@ HEADER = ["Azubi", "Benutzername", "Heft", "Modul", "Nr.", "Aufgabe", "Status", 
 # --------------------------------------------------------------------------- bulk assignment
 
 
-def test_assign_page_lists_allowed_apprentices_and_modules(config):
+def save_tasks(client, data, workbook="demo", **kwargs):
+    token = csrf_from(client.get("/my-tasks").text)
+    return client.post(
+        "/admin/assign",
+        data={"csrf_token": token, "workbook": workbook, **data},
+        headers=kwargs.get("headers", ORIGIN),
+        follow_redirects=False,
+    )
+
+
+def test_task_supervisors_are_set_per_workbook(config):
     with open_client(config, "boss") as boss:
-        assert 'href="/admin/assign"' in boss.get("/admin/users").text
-        html = boss.get("/admin/assign?workbook=demo").text
-        assert "Fachbetreuer zuordnen" in html
-        for name in ("Anna Azubi", "Ben Berg", "Cora Clever"):
-            assert name in html
-        assert "Dave Dorn" not in html  # may not open demo
-        assert 'name="module:M-01"' in html and 'name="module:LB-02"' in html
-        assert "— unverändert —" in html and "wie Heft" in html and "niemand" in html
-        assert "(+ 1 Aufgabe abweichend)" in html  # anna's override
-        default_page = boss.get("/admin/assign").text  # first workbook preselected
-        assert 'name="module:M-01"' in default_page
-        unknown = boss.get("/admin/assign?workbook=nope")
-        assert unknown.status_code == 404 and "Dieses Heft gibt es nicht." in unknown.text
+        page = boss.get("/admin/assign?workbook=demo").text
+        assert 'name="task:t1"' in page and "alle des Hefts" in page
+        assert save_tasks(boss, {"task:t2": "boss"}).status_code == 303
+        users = boss.app.state.users
+        assert users.task_supervisors("demo") == {"t2": "boss"}
+        assert users.responsible("demo", "t2") == ["boss"]
+        assert users.responsible("demo", "t1") == ["boss", "kai"]
+        saved = YAML(typ="safe").load(config.paths.users.read_text(encoding="utf-8"))
+        assert saved["task_supervisors"] == {"demo": {"t2": "boss"}}
+        assert "# Netzwerk" in config.paths.users.read_text(encoding="utf-8")
 
 
-def test_bulk_default_and_module_override_in_one_write(config, monkeypatch):
-    from app.auth import UserDirectory
-
-    with open_client(config, "boss") as boss:
-        writes = []
-        original = UserDirectory._modify
-
-        def counting(self, change):
-            writes.append(1)
-            return original(self, change)
-
-        monkeypatch.setattr(UserDirectory, "_modify", counting)
-        response = post_assign(
-            boss,
-            {"workbook": "demo", "users": ["ben", "cora"], "default": "boss",
-             "module:LB-02": "kai", "module:M-01": ""},
-        )  # fmt: skip
-        assert response.status_code == 200
-        assert "2 Azubis aktualisiert." in response.text
-        assert len(writes) == 1
-        users = users_data(config)
-        for name in ("ben", "cora"):
-            assert users[name]["supervisors"]["demo"] == {"default": "boss", "tasks": {"t3": "kai"}}
-        assert users["cora"]["supervisors"]["other"] == {"default": "kai"}  # untouched
-        assert users["anna"]["supervisors"]["demo"] == {"default": "boss", "tasks": {"t1": "kai"}}
-        # The app sees the change immediately.
-        assert boss.app.state.users.get("ben").supervisor_for("demo", "t3") == "kai"
-
-
-def test_comments_survive_bulk_assignment(config):
-    with open_client(config, "boss") as boss:
-        response = post_assign(boss, {"workbook": "demo", "users": ["anna"], "module:LB-02": "kai"})
-        assert "1 Azubi aktualisiert." in response.text
-        text = config.paths.users.read_text(encoding="utf-8")
-        assert "# Nutzerliste – von Hand gepflegt" in text
-        assert "# Netzwerk" in text and "# Sonderfall" in text
-        assert users_data(config)["anna"]["supervisors"]["demo"] == {
-            "default": "boss",
-            "tasks": {"t1": "kai", "t3": "kai"},
-        }
-
-
-def test_same_as_workbook_removes_overrides_and_unchanged_keeps(config):
-    with open_client(config, "boss") as boss:
-        post_assign(boss, {"workbook": "demo", "users": ["anna"], "module:LB-02": "kai"})
-        response = post_assign(
-            boss,
-            {"workbook": "demo", "users": ["anna"], "default": "", "module:M-01": "=",
-             "module:LB-02": ""},
-        )  # fmt: skip
-        assert response.status_code == 200
-        demo = users_data(config)["anna"]["supervisors"]["demo"]
-        assert demo == {"default": "boss", "tasks": {"t3": "kai"}}  # t1 gone, t3 + default kept
-
-
-def test_nobody_and_overrides_equal_to_default_are_dropped(config):
-    with open_client(config, "boss") as boss:
-        post_assign(boss, {"workbook": "demo", "users": ["anna"], "default": "kai"})
-        # t1: kai equals the new default -> dropped
-        assert users_data(config)["anna"]["supervisors"]["demo"] == {"default": "kai"}
-        post_assign(boss, {"workbook": "demo", "users": ["anna", "cora"], "default": "-"})
-        users = users_data(config)
-        assert "supervisors" not in users["anna"]
-        assert "demo" not in users["cora"]["supervisors"]
-        assert users["cora"]["supervisors"]["other"] == {"default": "kai"}
-
-
-@pytest.mark.parametrize(
-    "data, message",
-    [
-        ({"workbook": "demo", "users": ["ben"], "default": "ghost"}, "Fachbetreuer ist unbekannt"),
-        ({"workbook": "demo", "users": ["ben"], "default": "anna"}, "Fachbetreuer ist unbekannt"),
-        ({"workbook": "demo", "users": ["ben"], "module:M-01": "-"}, "Fachbetreuer ist unbekannt"),
-        ({"workbook": "demo", "users": ["ben", "ghost"], "default": "kai"}, "existiert nicht"),
-        ({"workbook": "demo", "users": ["ben", "kai"], "default": "kai"}, "existiert nicht"),
-        ({"workbook": "demo", "users": ["dave"], "default": "kai"}, "existiert nicht"),
-        ({"workbook": "demo", "users": ["../x"], "default": "kai"}, "existiert nicht"),
-        ({"workbook": "nope", "users": ["ben"], "default": "kai"}, "Dieses Heft gibt es nicht."),
-        ({"workbook": "demo", "default": "kai"}, "mindestens einen Azubi"),
-        ({"workbook": "demo", "users": ["ben"], "default": ""}, "keine Änderung"),
-    ],
-)
-def test_invalid_input_is_rejected_without_writing(config, data, message):
+@pytest.mark.parametrize("value", ["ghost", "anna"])
+def test_task_supervisor_must_belong_to_the_workbook(config, value):
     with open_client(config, "boss") as boss:
         before = config.paths.users.read_text(encoding="utf-8")
-        response = post_assign(boss, data)
+        response = save_tasks(boss, {"task:t1": value})
         assert response.status_code == 400
-        assert message in response.text
+        assert "nicht beim Heft eingetragen" in response.text
         assert config.paths.users.read_text(encoding="utf-8") == before
 
 
-def test_assign_requires_trainer_csrf_and_origin(config):
+def test_assign_requires_admin_csrf_and_origin(config):
     with open_client(config, "boss") as boss:
         anna = second_client(boss, "anna")
         assert anna.get("/admin/assign").status_code == 403
-        token = csrf_from(anna.get("/my-tasks").text)
-        denied = anna.post(
-            "/admin/assign",
-            data={"csrf_token": token, "workbook": "demo", "users": ["anna"], "default": "kai"},
-            headers=ORIGIN,
-        )
-        assert denied.status_code == 403
-        before = config.paths.users.read_text(encoding="utf-8")
-        data = {"workbook": "demo", "users": ["ben"], "default": "kai"}
+        assert save_tasks(anna, {"task:t1": "kai"}).status_code == 403
+        data = {"workbook": "demo", "task:t1": "kai"}
         assert boss.post("/admin/assign", data=data, headers=ORIGIN).status_code == 403
-        assert post_assign(boss, data, headers={}).status_code == 403
-        assert (
-            post_assign(boss, data, headers={"Origin": "https://evil.example"}).status_code == 403
-        )
-        assert config.paths.users.read_text(encoding="utf-8") == before
+        evil = {"Origin": "https://evil.example"}
+        assert save_tasks(boss, {"task:t1": "kai"}, headers=evil).status_code == 403
 
 
 # --------------------------------------------------------------------------- csv
@@ -302,7 +218,7 @@ def test_overview_csv_format_and_content(config):
         assert t1[11] == "Kai Schulz"
         t3 = next(r for r in body if r[1] == "anna" and r[3] == "LB-02")
         assert t3[5] == "'-Aufgabe drei"  # formula escaping also for catalog text
-        assert t3[11] == "Chefin Boss" and t3[7] == "" and t3[6] == "offen"
+        assert t3[11] == "Chefin Boss, Kai Schulz" and t3[7] == "" and t3[6] == "offen"
         assert "GEHEIM" not in response.content.decode("utf-8")
 
 
@@ -357,15 +273,15 @@ def test_my_tasks_csv_matches_view_and_filters(config):
         assert ok_rows[0][5] == "Aufgabe eins" and ok_rows[0][6] == "geprüft – OK"
         assert ok_rows[0][10] == "'+gut"
 
-        # Fachbetreuer filter: only tasks of kai (anna: t1 in demo).
-        kai_rows = parse_csv(anna.get("/my-tasks.csv?sup=kai"))[1:]
-        assert [(r[2], r[4]) for r in kai_rows] == [("Demo", "1.1")]
-        none_rows = parse_csv(anna.get("/my-tasks.csv?sup=-"))[1:]
-        assert {r[2] for r in none_rows} == {"Anderes"}
+        # Fachbetreuer filter: t1 has its own one, the rest is shared.
+        boss_rows = parse_csv(anna.get("/my-tasks.csv?sup=boss"))[1:]
+        assert [(r[2], r[4]) for r in boss_rows] == [("Demo", "1.2"), ("Demo", "2.1")]
 
         # Trainer: own responsibilities vs. scope=all.
         mine = parse_csv(boss.get("/my-tasks.csv"))[1:]
-        assert [(r[1], r[4]) for r in mine] == [("anna", "1.2"), ("anna", "2.1")]
+        assert [(r[1], r[4]) for r in mine] == [
+            (name, number) for name in ("anna", "ben", "cora") for number in ("1.2", "2.1")
+        ]
         everyone = parse_csv(boss.get("/my-tasks.csv?scope=all"))[1:]
         assert len(everyone) == 9 + 12  # demo: anna, ben, cora; other: all four
         assert 'href="/my-tasks.csv?scope=all"' in boss.get("/my-tasks?scope=all").text

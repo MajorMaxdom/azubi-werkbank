@@ -28,8 +28,6 @@ workbook:
   subtitle: "Fachinformatik Systemintegration · 1. Lehrjahr"
   brand: "AZUBI-WERKBANK // HEFT"       # short label in the top bar
   audience: "1. Lehrjahr"               # who it is for, shown in lists
-  # owner: mmustermann                  # responsible Fachbetreuer (username); then only
-  #                                     # they and coordinators edit it in the browser
   description: >                        # one or two sentences for the start page
     Kurzbeschreibung des Hefts für die Übersichtsseite.
   intro: |                              # (markdown) intro box below the header

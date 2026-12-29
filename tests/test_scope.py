@@ -37,41 +37,16 @@ def _setup(tmp_path):
     add_user(config, "other", workbooks=[WID])
     users = UserDirectory(config.paths.users)
     users.load()
-    users.update_apprentice(
-        "azubi",
-        name="Azubi",
-        workbooks=[WID],
-        supervisors={WID: ("fach", {})},
-        managed=[WID],
-    )
+    users.set_manages("fach", [WID])
     return config
 
 
-def test_supervising_one_apprentice_shows_only_that_one(tmp_path):
+def test_entered_trainer_sees_all_apprentices_of_the_workbook(tmp_path):
     with open_client(_setup(tmp_path), "fach") as client:
         for url in PAGES:
-            expected = 404 if url.endswith("/users/other") else 200
-            assert client.get(url).status_code == expected, url
-        for url in ("/admin/overview", "/admin/overview.csv", "/my-tasks?scope=all"):
-            text = client.get(url).text
-            assert "azubi" in text.lower() and "/users/other" not in text, url
-            assert "Other" not in text, url
-        response = client.patch(
-            f"/api/progress/{WID}/users/other/signoff",
-            json={"signed": True},
-            headers={**ORIGIN, "X-Workbook": "1"},
-        )
-        assert response.status_code == 404
-
-
-def test_assigned_trainer_sees_all_apprentices_of_the_workbook(tmp_path):
-    config = _setup(tmp_path)
-    users = UserDirectory(config.paths.users)
-    users.load()
-    users.set_manages("fremd", [WID])
-    with open_client(config, "fremd") as client:
-        for url in PAGES:
             assert client.get(url).status_code == 200, url
+        assert f"/workbooks/{WID}/users/other" in client.get("/admin/overview").text
+        assert client.get(f"/admin/editor/{WID}/delete").status_code == 403
 
 
 def test_other_trainer_sees_nothing_of_it(tmp_path):
@@ -105,17 +80,14 @@ def test_coordinator_sees_everything(tmp_path):
             assert client.get(url).status_code == 200, url
 
 
-def test_coordinator_assigns_a_workbook_without_apprentices(tmp_path):
+def test_coordinator_enters_a_trainer_for_a_workbook_without_apprentices(tmp_path):
     config = _setup(tmp_path)
-    shutil.copy(ROOT / "workbooks" / "_template.yaml", config.paths.workbooks / "empty.yaml")
-    text = (config.paths.workbooks / "empty.yaml").read_text(encoding="utf-8")
+    text = (ROOT / "workbooks" / "_template.yaml").read_text(encoding="utf-8")
     text = text.replace("id: example-workbook", "id: empty")
     (config.paths.workbooks / "empty.yaml").write_text(text, encoding="utf-8")
     with open_client(config, "koord") as koord:
-        assert koord.get("/workbooks/empty").status_code == 200
         fremd = second_client(koord, "fremd")
         assert fremd.get("/admin/editor/empty").status_code == 404
-
         page = koord.get("/admin/users/fremd/workbooks")
         response = koord.post(
             "/admin/users/fremd/workbooks",
@@ -125,6 +97,34 @@ def test_coordinator_assigns_a_workbook_without_apprentices(tmp_path):
         )
         assert response.status_code == 303
         assert fremd.get("/admin/editor/empty").status_code == 200
-        assert fremd.get("/workbooks/empty").status_code == 200
         assert fremd.get(f"/workbooks/{WID}").status_code == 404
         assert fremd.get("/admin/users/fremd/workbooks").status_code == 403
+
+
+def test_version_1_users_file_is_converted(tmp_path):
+    config = make_config(tmp_path)
+    shutil.copy(ROOT / "workbooks" / f"{WID}.yaml", config.paths.workbooks)
+    old = (
+        "# Kommentar\n"
+        "users:\n"
+        "  chef:\n    name: Chef\n    role: coordinator\n"
+        "  fach:\n    name: Fach\n    role: trainer\n"
+        "  zwei:\n    name: Zwei\n    role: trainer\n"
+        "  azubi:\n    name: Azubi\n    role: apprentice\n"
+        "    supervisors:\n      linux-basics:\n        default: fach\n"
+        "        tasks:\n          lnx-rights: zwei\n"
+    )
+    config.paths.users.write_text(old, encoding="utf-8")
+    with open_client(config) as client:
+        users = client.app.state.users
+        assert users.version() == 2
+        assert users.get("fach").manages == [WID] and users.get("zwei").manages == [WID]
+        assert users.get("azubi").workbooks == [WID]
+        assert users.get("azubi").supervisors == {}
+        assert users.task_supervisor(WID, "lnx-rights") == "zwei"
+    text = config.paths.users.read_text(encoding="utf-8")
+    assert "# Kommentar" in text and "supervisors:\n      linux" not in text
+    assert config.paths.users.with_name("users.yaml.v1.bak").read_text(encoding="utf-8") == old
+    with open_client(config) as client:  # a second start changes nothing
+        assert client.app.state.users.version() == 2
+    assert config.paths.users.read_text(encoding="utf-8") == text

@@ -91,9 +91,8 @@ modules:         # modules -> tasks
 - **Tasks** are numbered automatically as `<module>.<position within the module>`;
   set `number: "4.1"` to number them differently. Quote numbers, otherwise YAML
   reads `4.1` as a decimal.
-- **`workbook.audience`** (e.g. `1. Lehrjahr`) is shown in lists.
-  **`workbook.owner`** (a username) names the Fachbetreuer responsible for the
-  content; then only they and coordinators can edit it in the browser.
+- **`workbook.audience`** (e.g. `1. Lehrjahr`) is shown in lists. Who may edit a
+  workbook is not part of the file, see [`PERMISSIONS.md`](PERMISSIONS.md).
 - **Older format:** modules grouped under `days:` still load and show day
   banners. The editor can dissolve them ("Tage auflösen").
 

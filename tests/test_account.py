@@ -223,7 +223,7 @@ def test_trainer_exports_user_data_as_zip(config):
         user = json.loads(archive.read("user.json"))
         assert user["username"] == "anna"
         assert user["name"] == "Anna Azubi"
-        assert user["supervisors"]["demo"]["default"] == "kschulz"
+        assert user["workbooks"] == ["demo", "other"]
         progress = json.loads(archive.read("progress/demo.json"))
         assert progress["tasks"]["t1"]["answers"]["a1"] == "Annas <b>Antwort</b>"
         html = archive.read("html/demo.html").decode()
@@ -294,8 +294,7 @@ def test_delete_confirmation_page_lists_everything(config):
         assert "1 Fortschrittsdatei" in page.text
         assert "Demo" in page.text and "1 Aufgabe bearbeitet" in page.text
         trainer_page = boss.get("/admin/users/kschulz/delete").text
-        assert "Anna Azubi" in trainer_page and "Ben Azubi" in trainer_page
-        assert "2 Zuordnungen" in trainer_page  # anna: demo default + other task
+        assert "Zuständigkeit für 1 Aufgabe entfällt." in trainer_page
 
 
 def test_wrong_confirmation_deletes_nothing(config):
@@ -343,17 +342,16 @@ def test_delete_removes_all_data(config, caplog):
     assert "kschulz" not in text and "anna" not in text
     data = YAML(typ="safe").load(text)
     assert set(data["users"]) == {"boss", "ben"}
-    assert "supervisors" not in data["users"]["ben"]  # only kschulz was assigned
+    assert "kschulz" not in str(data.get("task_supervisors", {}))
 
 
 def test_delete_keeps_other_supervisors(config):
     with open_client(config, "boss") as boss:
         assert delete(boss, "kschulz", "kschulz").status_code == 200
-        anna = boss.app.state.users.get("anna")
-        assert anna.supervisors["demo"].default is None
-        assert anna.supervisors["demo"].tasks == {"t1": "boss"}
-        assert anna.supervisors["other"].default == "boss"
-        assert anna.supervisors["other"].tasks == {}
+        users = boss.app.state.users
+        assert users.task_supervisors("demo") == {"t1": "boss"}
+        assert users.task_supervisors("other") == {}
+        assert users.get("boss").manages == ["demo", "other"]
 
 
 def test_trainer_cannot_delete_themselves(config):

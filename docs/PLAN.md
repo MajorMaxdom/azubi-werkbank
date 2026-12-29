@@ -428,17 +428,18 @@ These replace the statements above where they differ.
 - **Roles:** `coordinator` > `trainer` > `apprentice`. Coordinators administer
   users and assignments and may review like trainers. While no active
   coordinator exists, trainers keep the administration.
-- **Visibility:** a Fachbetreuer sees only workbooks they are assigned to
-  (`manages` in `users.yaml`, set by coordinators; may also edit them), own or
-  supervise an apprentice in (supervising only shows just those apprentices), and there all apprentices who have the workbook
-  (`app/access.py`). Coordinators see everything.
+- **Permissions (2.0.0):** coordinators assign staff (`manages`) and
+  apprentices (`workbooks`) to workbooks; there is no direct assignment between
+  them. Optional per-task Fachbetreuer apply to all apprentices. Rules and the
+  `users.yaml` format: `docs/PERMISSIONS.md`. This replaces the per-apprentice
+  `supervisors` of section 3 and the workbook key `owner`.
 - **Structure:** catalogs list `modules`; `days` is still accepted. Numbers are
   `<module>.<task>`.
 - **Answers:** new types `table` and `image` (uploads under
   `progress/<workbook>/uploads/<user>/`, served to owner and staff only).
   `choice` may define `correct`, never sent to apprentices and not part of the
   task hash. `done` needs at least one filled answer field.
-- **Workbook keys:** `audience`, `owner` (only owner and coordinators edit).
+- **Workbook keys:** `audience`.
 - **Users:** optional `email` (also usable to sign in). Optional SMTP
   notifications without any answer content.
 - **Hand in:** `POST /api/progress/{workbook_id}/submit` mails the responsible
