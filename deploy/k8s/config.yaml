@@ -1,0 +1,15 @@
+# Mounted as /etc/werkbank/config.yaml. Adjust base_url and trusted_proxies.
+base_url: https://werkbank.example.de
+listen_host: 0.0.0.0
+listen_port: 8000
+# Pod network of the cluster, where the ingress controller lives
+# (k3s: 10.42.0.0/16; kubeadm/Calico often 192.168.0.0/16).
+trusted_proxies: ["10.42.0.0/16"]
+paths:
+  workbooks: /var/lib/werkbank/workbooks
+  progress: /var/lib/werkbank/progress
+  users: /var/lib/werkbank/users.yaml
+  data: /var/lib/werkbank/data
+  locales: /app/locales
+# smtp_host: mail.example.de
+# mail_from: werkbank@example.de
