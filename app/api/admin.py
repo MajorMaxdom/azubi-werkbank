@@ -275,6 +275,8 @@ def create_user(
     )
     if email:
         request.app.state.users.set_email(username, email)
+    if role == "trainer" and selected:
+        request.app.state.users.set_manages(username, selected)
     return redirect_to_users(request, invite={"username": username, "name": name, "link": link})
 
 
@@ -484,6 +486,37 @@ def _apprentice(request: Request, username: str) -> User:
     if user is None:
         raise HTTPException(status_code=404)
     return user
+
+
+def _trainer(request: Request, username: str) -> User:
+    user = _apprentice(request, username)
+    if user.role != "trainer":
+        raise HTTPException(status_code=404)
+    return user
+
+
+@router.get("/users/{username}/workbooks", dependencies=ADMIN, response_class=HTMLResponse)
+def trainer_workbooks(request: Request, username: str) -> HTMLResponse:
+    """Which workbooks a Fachbetreuer is assigned to, apprentices or not."""
+    return render(
+        request,
+        "admin_trainer_workbooks.html",
+        username=username,
+        user=_trainer(request, username),
+        catalogs=request.app.state.registry.catalogs(),
+    )
+
+
+@router.post("/users/{username}/workbooks", dependencies=ADMIN_FORM)
+async def save_trainer_workbooks(request: Request, username: str) -> RedirectResponse:
+    user = _trainer(request, username)
+    form = await request.form()
+    catalogs = request.app.state.registry.catalogs()
+    selected = [w for w in form.getlist("workbooks") if w in catalogs]
+    # Keep assignments to workbooks that are currently missing or broken.
+    selected += [w for w in user.manages if w not in catalogs]
+    request.app.state.users.set_manages(username, selected)
+    return RedirectResponse("/admin/users", status_code=303)
 
 
 @router.get("/users/{username}", dependencies=ADMIN, response_class=HTMLResponse)

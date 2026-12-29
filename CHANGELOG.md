@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.20.0] - 2026-12-29
+
+### Added
+- Coordinators assign workbooks to a Fachbetreuer directly ("Hefte zuordnen",
+  or while creating the account), also when no apprentice has the workbook yet.
+  Assigned Fachbetreuer see and edit it.
+
 ## [1.19.0] - 2026-12-29
 
 ### Changed

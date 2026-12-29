@@ -244,10 +244,11 @@ class UserDirectory:
                 if not isinstance(entry, CommentedMap):
                     continue
                 touched = False
-                books = entry.get("workbooks")
-                if isinstance(books, list) and workbook_id in books:
-                    books.remove(workbook_id)
-                    touched = True
+                for key in ("workbooks", "manages"):
+                    books = entry.get(key)
+                    if isinstance(books, list) and workbook_id in books:
+                        books.remove(workbook_id)
+                        touched = True
                 supervisors = entry.get("supervisors")
                 if isinstance(supervisors, CommentedMap) and workbook_id in supervisors:
                     del supervisors[workbook_id]
@@ -259,6 +260,19 @@ class UserDirectory:
 
         self._modify(change)
         return changed
+
+    def set_manages(self, username: str, workbooks: list[str]) -> None:
+        def change(users: CommentedMap) -> None:
+            if username not in users:
+                raise KeyError(username)
+            if workbooks:
+                seq = CommentedSeq(workbooks)
+                seq.fa.set_flow_style()
+                users[username]["manages"] = seq
+            else:
+                users[username].pop("manages", None)
+
+        self._modify(change)
 
     def assign_supervisors(
         self,
