@@ -218,6 +218,9 @@ admin:
     workbooks: Arbeitshefte
     workbooks_hint: "Azubis: keine Auswahl bedeutet alle Hefte. Fachbetreuer: nur die ausgewählten Hefte."
     assign_workbooks: Hefte zuordnen
+    group_coordinators: Ausbildungskoordinatoren
+    group_trainers: Fachbetreuer
+    group_apprentices: Azubis
     all_workbooks: alle
     no_workbooks: keine
     status: Status

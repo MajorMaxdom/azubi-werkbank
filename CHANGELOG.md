@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.20.1] - 2026-12-29
+
+### Changed
+- User administration shows one table each for coordinators, Fachbetreuer and
+  apprentices.
+
 ## [1.20.0] - 2026-12-29
 
 ### Added
