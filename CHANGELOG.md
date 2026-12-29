@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.5.0] - 2026-12-29
+
+### Added
+
+- Dark mode, switched with a sun/moon button in the title bar and remembered
+  per browser. Printing and exported files stay light.
+
 ## [2.4.0] - 2026-12-29
 
 ### Changed

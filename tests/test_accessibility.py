@@ -113,42 +113,51 @@ def mix(a: str, share: float, b: str) -> str:
     return "#" + "".join(f"{round(ca[i] * share + cb[i] * (1 - share)):02X}" for i in range(3))
 
 
-C = default_colors()
 WHITE, BLACK = "#FFFFFF", "#000000"
-ACCENT_SOFT = mix(C["--accent"], 0.10, WHITE)
 DARKEN = 0.85  # color-mix(<color> 85%, var(--ink)) used for small coloured text
 
-PAIRS = {
-    "body text on paper": (C["--ink"], C["--paper"]),
-    "muted text on paper": (C["--muted"], C["--paper"]),
-    "muted text / placeholder on card": (C["--muted"], C["--card"]),
-    "top bar text": (C["--card"], C["--accent"]),
-    "day label on banner": (mix(C["--card"], 0.70, C["--accent"]), C["--accent"]),
-    "day subtitle on banner": (mix(C["--card"], 0.78, C["--accent"]), C["--accent"]),
-    "day load / code on accent-soft": (C["--accent"], ACCENT_SOFT),
-    "accent on card": (C["--accent"], C["--card"]),
-    "hint summary": (C["--accent"], C["--hint-bg"]),
-    "bonus summary": (C["--muted"], C["--bonus-bg"]),
-    "trainer area text": (C["--ink"], C["--trainer-bg"]),
-    "trainer heading": (mix(C["--level-ochre"], DARKEN, C["--ink"]), C["--trainer-bg"]),
-    "form error": (mix(C["--redo"], DARKEN, C["--ink"]), mix(C["--redo"], 0.08, WHITE)),
-    "done label": (C["--ok"], C["--card"]),
-    "redo text on card": (C["--redo"], C["--card"]),
-    "button text": (C["--card"], C["--accent"]),
-    "button hover": (C["--card"], mix(C["--accent"], 0.75, BLACK)),
-    **{
-        f"level badge {name}": (
-            mix(C[f"--level-{name}"], DARKEN, C["--ink"]),
-            mix(C[f"--level-{name}"], 0.08, WHITE),
-        )
-        for name in ("blue", "ochre", "green", "grey", "red")
-    },
-}
+
+def pairs(dark: bool) -> dict[str, tuple[str, str]]:
+    c = default_colors(dark)
+    card = c["--card"]
+    accent_soft = mix(c["--accent"], 0.10, card)
+    # In the light theme the title bar is the accent colour with card-coloured text.
+    bar, on_bar = c.get("--bar", c["--accent"]), c.get("--on-bar", card)
+    return {
+        "body text on paper": (c["--ink"], c["--paper"]),
+        "muted text on paper": (c["--muted"], c["--paper"]),
+        "muted text / placeholder on card": (c["--muted"], card),
+        "top bar text": (on_bar, bar),
+        "day label on banner": (mix(on_bar, 0.70, bar), bar),
+        "day subtitle on banner": (mix(on_bar, 0.78, bar), bar),
+        "day load / code on accent-soft": (c["--accent"], accent_soft),
+        "accent on card": (c["--accent"], card),
+        "hint summary": (c["--accent"], c["--hint-bg"]),
+        "bonus summary": (c["--muted"], c["--bonus-bg"]),
+        "trainer area text": (c["--ink"], c["--trainer-bg"]),
+        "trainer heading": (mix(c["--level-ochre"], DARKEN, c["--ink"]), c["--trainer-bg"]),
+        "form error": (mix(c["--redo"], DARKEN, c["--ink"]), mix(c["--redo"], 0.08, card)),
+        "done label": (c["--ok"], card),
+        "redo text on card": (c["--redo"], card),
+        "button text": (card, c["--accent"]),
+        "button hover": (
+            card,
+            mix(c["--accent"], 0.80, WHITE) if dark else mix(c["--accent"], 0.75, BLACK),
+        ),
+        **{
+            f"level badge {name}": (
+                mix(c[f"--level-{name}"], DARKEN, c["--ink"]),
+                mix(c[f"--level-{name}"], 0.08, card),
+            )
+            for name in ("blue", "ochre", "green", "grey", "red")
+        },
+    }
 
 
-@pytest.mark.parametrize("name", sorted(PAIRS))
-def test_default_colours_meet_wcag_aa(name):
-    fg, bg = PAIRS[name]
+@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
+@pytest.mark.parametrize("name", sorted(pairs(False)))
+def test_default_colours_meet_wcag_aa(name, dark):
+    fg, bg = pairs(dark)[name]
     assert contrast_ratio(fg, bg) >= 4.5, f"{name}: {contrast_ratio(fg, bg):.2f}"
 
 
