@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.19.0] - 2026-12-29
+
+### Changed
+- Fachbetreuer see only workbooks they are responsible for (as `owner`, or as
+  Fachbetreuer of at least one apprentice), and in them the apprentices who
+  have the workbook. Coordinators see everything; while no coordinator exists,
+  nothing is restricted.
+
 ## [1.18.1] - 2026-12-29
 
 ### Fixed

@@ -11,6 +11,7 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from app.access import may_view, may_view_entry
 from app.api.account import data_zip_response
 from app.api.common import render
 from app.api.pages import task_rows
@@ -111,8 +112,9 @@ def build_rows(entries: list[Entry], t: Translator) -> list[CatalogRow]:
 @router.get("/catalogs", response_class=HTMLResponse)
 def catalogs(request: Request, reminded: bool = False) -> HTMLResponse:
     state = request.app.state
-    rows = build_rows(state.registry.entries(), state.translator)
     identity = require_trainer(request)
+    entries = [e for e in state.registry.entries() if may_view_entry(request, identity, e)]
+    rows = build_rows(entries, state.translator)
     for row in rows:
         if row.entry.path.exists():
             row.changed_at = datetime.fromtimestamp(row.entry.path.stat().st_mtime, UTC)
@@ -590,8 +592,9 @@ def overview_sections(request: Request) -> list[OverviewSection]:
         "redo": t("overview.state_redo"),
     }
     sections = []
+    identity = require_trainer(request)
     for wid in registry.catalogs():
-        view = registry.view(wid)
+        view = registry.view(wid) if may_view(request, identity, wid) else None
         if view is None:
             continue
         rows = []
@@ -651,12 +654,14 @@ def _active_apprentices(request: Request, workbook_id: str) -> list[tuple[str, U
 def overview_csv(request: Request, workbook: str | None = None) -> Response:
     """All tasks of all active apprentices (optionally of one workbook) as CSV."""
     registry = request.app.state.registry
+    identity = require_trainer(request)
     if workbook is not None:
-        if not _ID_RE.fullmatch(workbook) or registry.view(workbook) is None:
+        visible = _ID_RE.fullmatch(workbook) and may_view(request, identity, workbook)
+        if not visible or registry.view(workbook) is None:
             raise HTTPException(status_code=404)
         workbook_ids = [workbook]
     else:
-        workbook_ids = list(registry.catalogs())
+        workbook_ids = [w for w in registry.catalogs() if may_view(request, identity, w)]
     store = request.app.state.progress
     rows = []
     for wid in workbook_ids:

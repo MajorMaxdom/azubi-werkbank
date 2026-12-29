@@ -12,6 +12,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 
+from app.access import may_view
 from app.api.common import render
 from app.auth import Forbidden, Identity, get_current_user
 from app.csv_export import build_csv, csv_response
@@ -50,7 +51,7 @@ def asset_url(src: str) -> str:
 
 def get_view(request: Request, workbook_id: str, identity: Identity):
     """The workbook view if it exists and the user may open it (else 404)."""
-    if not _ID_RE.fullmatch(workbook_id) or not identity.user.may_open(workbook_id):
+    if not _ID_RE.fullmatch(workbook_id) or not may_view(request, identity, workbook_id):
         raise HTTPException(status_code=404)
     view = request.app.state.registry.view(workbook_id)
     if view is None:
@@ -112,7 +113,7 @@ def index(request: Request, identity: CurrentUser) -> HTMLResponse:
     store = request.app.state.progress
     entries = []
     for wid in registry.catalogs():
-        view = registry.view(wid) if identity.user.may_open(wid) else None
+        view = registry.view(wid) if may_view(request, identity, wid) else None
         if view is None:
             continue
         pv = None
@@ -201,7 +202,9 @@ def upload(
     request: Request, workbook_id: str, username: str, name: str, identity: CurrentUser
 ) -> FileResponse:
     """An image from an answer: only for its owner and for staff."""
-    allowed = identity.is_trainer or username == identity.username
+    allowed = username == identity.username or (
+        identity.is_trainer and may_view(request, identity, workbook_id)
+    )
     if not (
         allowed
         and _ID_RE.fullmatch(workbook_id)
@@ -458,7 +461,8 @@ def _trainer_groups(request: Request, identity: Identity, everyone: bool) -> lis
         if user.role != "apprentice" or not user.active:
             continue
         for wid in registry.catalogs():
-            view = registry.view(wid) if user.may_open(wid) else None
+            visible = user.may_open(wid) and may_view(request, identity, wid)
+            view = registry.view(wid) if visible else None
             if view is None:
                 continue
             progress = store.load(wid, username)
