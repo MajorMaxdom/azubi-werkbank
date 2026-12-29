@@ -534,7 +534,7 @@ editor_ui:
   hint_rows: Eine Zeile pro Tabellenzeile, Zellen mit | trennen.
   hint_id: a–z, 0–9 und „-“. Nicht mehr ändern, sobald Azubis begonnen haben.
   hint_workbook_id: Kann nicht geändert werden.
-  hint_version: z. B. 1.0.0 – bei jeder Veröffentlichung erhöhen.
+  hint_version: Zählt beim Speichern von Änderungen selbst hoch (1.0.0 → 1.0.1). Für größere Änderungen von Hand erhöhen.
   hint_number: leer = automatisch (Modul.Aufgabe)
   hint_duration: z. B. 30m, 1h, 1h30m
   hint_src: z. B. assets/heft-id/bild.png

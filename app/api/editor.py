@@ -24,6 +24,7 @@ from app.editor import (
     archive_catalog,
     asset_directory,
     asset_usage,
+    bump_patch,
     clean,
     is_asset_name,
     list_assets,
@@ -275,6 +276,7 @@ async def store(request: Request, workbook_id: str):
     }
     if unconfirmed:
         return JSONResponse({"confirm": unconfirmed}, status_code=409)
+    catalog = bump_patch(entry.path, data, catalog)
     try:
         new_hash = save(entry.path, data, body.base_hash)
     except EditorConflict:

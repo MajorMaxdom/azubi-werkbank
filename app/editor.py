@@ -263,6 +263,27 @@ def render_document(path: Path, data: dict) -> str:
     return out.getvalue()
 
 
+def bump_patch(path: Path, data: dict, catalog: Catalog) -> Catalog:
+    """Raise the patch version when the content changed and the author kept the
+    version of the file. A version typed in by the author is left alone."""
+    try:
+        stored, _ = load_for_editor(path)
+        old_version = stored["workbook"]["version"]
+    except Exception:  # unreadable file: nothing to compare with
+        return catalog
+    if catalog.workbook.version != old_version:
+        return catalog
+    before, _ = validate(clean(stored), path.name)
+    if before == catalog:
+        return catalog
+    major, minor, patch = old_version.split("-")[0].split("+")[0].split(".")
+    version = f"{major}.{minor}.{int(patch) + 1}"
+    data["workbook"]["version"] = version
+    return catalog.model_copy(
+        update={"workbook": catalog.workbook.model_copy(update={"version": version})}
+    )
+
+
 def save(path: Path, data: dict, base_hash: str | None, header: str = "") -> str:
     """Write ``data`` to ``path`` (backup first). Returns the new text hash.
 

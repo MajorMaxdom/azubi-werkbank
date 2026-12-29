@@ -929,6 +929,7 @@
       busy = false;
       if (res.ok) {
         baseHash = res.data.base_hash;
+        state.workbook.version = res.data.version;
         rememberOrigIds();
         dirty = false;
         status("saved", { version: res.data.version }, "ok");
