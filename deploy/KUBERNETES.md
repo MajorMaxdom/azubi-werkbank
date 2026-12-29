@@ -15,6 +15,36 @@ import it directly. On a fresh Debian or Ubuntu VM (about 2 CPUs, 4 GB), as root
 
 ```sh
 apt update && apt install -y curl git docker.io openssl
+# keep the client addresses (see below); must exist before k3s starts
+mkdir -p /etc/rancher/k3s /var/lib/rancher/k3s/server/manifests
+cat > /etc/rancher/k3s/config.yaml <<'EOF'
+disable:
+  - servicelb
+EOF
+
+cat > /var/lib/rancher/k3s/server/manifests/traefik-config.yaml <<'EOF'
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    service:
+      spec:
+        externalTrafficPolicy: Local
+    ports:
+      web:
+        hostPort: 80
+      websecure:
+        hostPort: 443
+    updateStrategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxUnavailable: 1
+        maxSurge: 0
+EOF
+
 curl -sfL https://get.k3s.io | sh -
 
 git clone https://github.com/MajorMaxdom/azubi-werkbank && cd azubi-werkbank
@@ -37,6 +67,16 @@ k3s kubectl -n werkbank exec deploy/werkbank -- \
 On your own computer add `<IP of the VM> werkbank.test` to `/etc/hosts` and open
 the printed invite link. The certificate warning is expected. k3s uses Traefik,
 which ignores the nginx annotation in `ingress.yaml`.
+
+### Client addresses
+
+The two files written before k3s is installed keep the real client addresses.
+The k3s load balancer would replace them with `10.42.0.1`, and all users would
+share one login limit, so it is switched off and Traefik listens on ports 80 and
+443 itself. On a k3s that is already installed, add the two files (merge the
+`disable` entry into an existing `config.yaml`) and run `systemctl restart k3s`.
+To check, enter a wrong password and look at `ip=` in
+`k3s kubectl -n werkbank logs deploy/werkbank | grep login_failed`.
 
 If something fails: `k3s kubectl -n werkbank get pods` and
 `k3s kubectl -n werkbank logs deploy/werkbank`.
