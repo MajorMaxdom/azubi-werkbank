@@ -246,7 +246,7 @@ def has_content(task: Task, answers: dict[str, AnswerValue]) -> bool:
 
 
 def validate_answers(task: Task, answers: dict[str, object]) -> dict[str, AnswerValue]:
-    by_id = {a.id: a for a in task.answers}
+    by_id = {a.id: a for a in task.all_answers}
     clean: dict[str, AnswerValue] = {}
     for answer_id, value in answers.items():
         answer = by_id.get(answer_id)
@@ -310,7 +310,7 @@ def orphaned_answers(catalog: Catalog, progress: Progress) -> list[tuple[str, st
     orphans = []
     for task_id, tp in sorted(progress.tasks.items()):
         task = tasks.get(task_id)
-        known = {a.id for a in task.answers} if task else set()
+        known = {a.id for a in task.all_answers} if task else set()
         for answer_id, value in tp.answers.items():
             if answer_id not in known:
                 orphans.append((task_id, answer_id, value))

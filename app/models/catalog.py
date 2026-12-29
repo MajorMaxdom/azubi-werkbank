@@ -293,6 +293,9 @@ class Trainer(Strict):
 FIXED_CONTENT_FIELDS = ("requirement", "snippet", "steps", "guiding_questions")
 
 
+BONUS_ANSWER_ID = "bonus-answer"
+
+
 class Task(Strict):
     id: Id
     """Stable id; progress is stored under it. Never change it once apprentices have started."""
@@ -322,6 +325,21 @@ class Task(Strict):
     """Markdown: collapsible 'Extra' section."""
     trainer: Trainer | None = None
     """Content visible only to Fachbetreuer."""
+
+    @property
+    def bonus_answer(self) -> Answer | None:
+        """The text field every task with a bonus gets. An author's own field
+        with the reserved id takes precedence."""
+        if not self.bonus or any(a.id == BONUS_ANSWER_ID for a in self.answers):
+            return None
+        return Answer(id=BONUS_ANSWER_ID, type="text")
+
+    @property
+    def all_answers(self) -> list[Answer]:
+        """Every field whose value is stored. The bonus field never counts when
+        deciding whether the task may be ticked off."""
+        extra = self.bonus_answer
+        return [*self.answers, extra] if extra else list(self.answers)
 
     @model_validator(mode="after")
     def _blocks_exclusive(self) -> Task:

@@ -48,9 +48,16 @@
   {% endif %}
 
   {% if task.bonus %}
-  <details class="bonus"{% if export %} open{% endif %}>
+  {% set extra = task.bonus_answer %}
+  <details class="bonus"{% if export or (extra and pv.answer_for(task.id, extra)) %} open{% endif %}>
     <summary>{{ icon('chevron-right') }}{{ icon('plus') }}<span>{{ t('task.bonus') }}</span></summary>
     <div class="details-body prose">{{ task.bonus | md }}</div>
+    {% if extra %}
+    <div class="details-body">
+      {% set answer = extra.model_copy(update={'label': t('task.bonus_answer')}) %}
+      {% include "partials/answer.html" %}
+    </div>
+    {% endif %}
   </details>
   {% endif %}
 

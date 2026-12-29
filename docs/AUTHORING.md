@@ -119,7 +119,7 @@ Fixed layout — rendered in this order:
 | `hints` | collapsible "Hilfestellung anzeigen" (Markdown) |
 | `answers` | input fields (see below) |
 | done checkbox | always present |
-| `bonus` | collapsible "Extra, wenn du früher fertig bist" (Markdown) |
+| `bonus` | collapsible "Extra, wenn du früher fertig bist" (Markdown), with an optional text field |
 | `trainer` | only for Fachbetreuer (see below) |
 
 Free layout — `blocks` replaces `requirement`, `snippet`, `steps` and

@@ -181,7 +181,7 @@ def missing_locked(catalog: Catalog, locked_map: dict[str, set[str]]) -> dict[st
         if task is None:
             missing[task_id] = []
             continue
-        present = {a.id for a in task.answers}
+        present = {a.id for a in task.all_answers}
         gone = sorted(answer_ids - present)
         if gone:
             missing[task_id] = gone

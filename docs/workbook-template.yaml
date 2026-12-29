@@ -186,7 +186,7 @@ modules:
             type: date              # date picker
             label: "Datum des letzten Neustarts:"
 
-        bonus: |                    # (markdown) collapsible "Extra" section
+        bonus: |                    # (markdown) collapsible "Extra" section with a text field
           - Was ist der Unterschied zwischen BIOS und UEFI – und woran
             erkennst du, womit deine VM startet?
 

@@ -103,6 +103,22 @@ def test_saving_changes_raises_the_patch_version(config):
         assert put(boss, data, changed["base_hash"]).json()["version"] == "7.0.0"
 
 
+def test_bonus_gets_an_optional_text_field(config):
+    with open_client(config, "boss") as boss:
+        loaded = load(boss)
+        task = loaded["data"]["days"][0]["modules"][0]["tasks"][0]
+        task["bonus"] = "Und was noch?"
+        assert put(boss, loaded["data"], loaded["base_hash"]).status_code == 200
+    with open_client(config, "anna") as anna:
+        assert 'data-answer="bonus-answer"' in anna.get("/workbooks/demo").text
+        url = f"/api/progress/demo/tasks/{task['id']}"
+        saved = anna.patch(url, json={"answers": {"bonus-answer": "Mehr"}}, headers=WRITE)
+        assert saved.status_code == 200, saved.text
+        # the bonus alone does not make the task done
+        assert anna.patch(url, json={"done": True}, headers=WRITE).status_code != 200
+        assert ">Mehr</textarea>" in anna.get("/workbooks/demo").text
+
+
 def test_validation_errors_have_paths_and_german_messages(config):
     with open_client(config, "boss") as boss:
         loaded = load(boss)

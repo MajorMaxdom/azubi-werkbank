@@ -57,6 +57,7 @@ task:
   duration: "ca. {minutes} Min."
   hints: Hilfestellung anzeigen
   bonus: Extra, wenn du früher fertig bist
+  bonus_answer: Deine Antwort zum Extra (freiwillig)
   mark_done: Aufgabe erledigt
   empty_done: Bitte fülle erst etwas aus, bevor du die Aufgabe als erledigt markierst.
 
