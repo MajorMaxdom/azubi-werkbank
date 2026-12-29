@@ -733,7 +733,8 @@
 
   function update(input, isChange) {
     var path = input.getAttribute && input.getAttribute("data-path");
-    if (!path || input.readOnly) return;
+    // Action controls (the layout radios) carry data-path too; they are not fields.
+    if (!path || input.readOnly || input.getAttribute("data-action")) return;
     var kind = input.getAttribute("data-kind");
     var value = parse(kind, input);
     setPath(path, value);

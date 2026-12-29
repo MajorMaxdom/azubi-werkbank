@@ -91,7 +91,7 @@ def test_yaml_duplicate_keys_are_errors(tmp_path):
 def test_json_syntax_error(tmp_path):
     result = load_file(write(tmp_path, "a.json", '{"a": 1,\n}'))
     assert result.errors[0].type == "parse_error"
-    assert result.errors[0].line == 2
+    assert result.errors[0].line in (1, 2)  # Python 3.13+ points at the trailing comma
 
 
 def test_top_level_must_be_mapping(tmp_path):
