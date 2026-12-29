@@ -47,6 +47,15 @@ ERROR_MESSAGES = {
 }
 
 
+class RevalidatedStaticFiles(StaticFiles):
+    """Browsers must ask before reusing a file, or an update leaves old CSS and JS."""
+
+    def file_response(self, *args, **kwargs) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def create_app(config: Config | None = None, *, watch: bool = True) -> FastAPI:
     config = config or load_config()
     set_display_timezone(config.timezone)
@@ -98,7 +107,8 @@ def create_app(config: Config | None = None, *, watch: bool = True) -> FastAPI:
 
     app.add_middleware(AuthMiddleware)
     app.add_middleware(SecurityHeadersMiddleware, hsts=config.origin.startswith("https://"))
-    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    app.mount("/static", RevalidatedStaticFiles(directory=STATIC_DIR), name="static")
+    app.state.user_notices = {}
 
     @app.get("/healthz", include_in_schema=False)
     def healthz() -> Response:
