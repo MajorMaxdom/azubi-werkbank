@@ -102,11 +102,14 @@ class TaskView:
 class ModuleView:
     module: Module
     tasks: list[TaskView]
+    index: int = 0  # 1-based position in the workbook
 
 
 @dataclass
 class DayView:
-    day: Day
+    """One day, or the single unnamed group of a workbook without days."""
+
+    day: Day | None
     index: int
     label: str
     nav_tag: str
@@ -130,43 +133,60 @@ class WorkbookView:
     def meta(self):
         return self.catalog.workbook
 
+    @property
+    def modules(self) -> list[ModuleView]:
+        return [m for d in self.days for m in d.modules]
+
 
 def build_view(catalog: Catalog, t: Translator | None = None) -> WorkbookView:
     t = t or get_translator()
     days: list[DayView] = []
     by_id: dict[str, TaskView] = {}
-    for d_index, day in enumerate(catalog.days, start=1):
-        nav_tag = day.nav_tag or str(d_index)
-        number_prefix = nav_tag if day.optional else str(d_index)
-        modules: list[ModuleView] = []
-        position = 0
-        minutes = 0
-        for module in day.modules:
-            views: list[TaskView] = []
-            for task in module.tasks:
-                position += 1
+    module_index = 0
+
+    def module_views(modules) -> list[ModuleView]:
+        nonlocal module_index
+        result = []
+        for module in modules:
+            module_index += 1
+            views = []
+            for position, task in enumerate(module.tasks, start=1):
                 view = TaskView(
                     task=task,
-                    number=task.number or f"{number_prefix}.{position}",
+                    number=task.number or f"{module_index}.{position}",
                     minutes=parse_duration(task.duration),
                     hash=task_hash(task),
                 )
-                minutes += view.minutes
                 views.append(view)
                 by_id[task.id] = view
-            modules.append(ModuleView(module=module, tasks=views))
+            result.append(ModuleView(module=module, tasks=views, index=module_index))
+        return result
+
+    def totals(modules: list[ModuleView]) -> tuple[int, int]:
+        tasks = [tv for m in modules for tv in m.tasks]
+        return len(tasks), sum(tv.minutes for tv in tasks)
+
+    for d_index, day in enumerate(catalog.days, start=1):
+        modules = module_views(day.modules)
+        count, minutes = totals(modules)
         days.append(
             DayView(
                 day=day,
                 index=d_index,
                 label=t("day.optional") if day.optional else t("day.label", n=d_index),
-                nav_tag=nav_tag,
+                nav_tag=day.nav_tag or str(d_index),
                 nav_label=day.nav_label or day.title,
-                task_count=position,
+                task_count=count,
                 minutes=minutes,
-                load=day_load_text(position, minutes, t),
+                load=day_load_text(count, minutes, t),
                 modules=modules,
             )
+        )
+    if not catalog.days:
+        modules = module_views(catalog.modules)
+        count, minutes = totals(modules)
+        days.append(
+            DayView(None, 1, "", "", "", count, minutes, day_load_text(count, minutes, t), modules)
         )
     css = theme_css(catalog.workbook.stylesheet)
     return WorkbookView(

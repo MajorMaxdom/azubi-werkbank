@@ -134,11 +134,7 @@ def supervisor_warnings(request: Request, username: str, user: User) -> list[str
         catalog = catalogs.get(wid)
         if catalog is None:
             warnings.append(t("admin.users.warn_workbook", workbook=wid))
-        task_ids = (
-            {task.id for day in catalog.days for module in day.modules for task in module.tasks}
-            if catalog
-            else set()
-        )
+        task_ids = {task.id for task in catalog.all_tasks()} if catalog else set()
         names = [supervision.default] if supervision.default else []
         for task_id, name in supervision.tasks.items():
             names.append(name)
@@ -445,21 +441,15 @@ async def save_user(request: Request, username: str) -> HTMLResponse:
                 request, username, user, status_code=400, error="admin.users.error_supervisor"
             )
         tasks: dict[str, str] = {}
-        for day in catalog.days:
-            for module in day.modules:
-                for task in module.tasks:
-                    value = str(form.get(f"task:{wid}:{task.id}", "") or "")
-                    if not value or value == default:
-                        continue
-                    if value not in trainers:
-                        return edit_page(
-                            request,
-                            username,
-                            user,
-                            status_code=400,
-                            error="admin.users.error_supervisor",
-                        )
-                    tasks[task.id] = value
+        for task in catalog.all_tasks():
+            value = str(form.get(f"task:{wid}:{task.id}", "") or "")
+            if not value or value == default:
+                continue
+            if value not in trainers:
+                return edit_page(
+                    request, username, user, status_code=400, error="admin.users.error_supervisor"
+                )
+            tasks[task.id] = value
         supervisors[wid] = (default or None, tasks)
 
     request.app.state.users.update_apprentice(

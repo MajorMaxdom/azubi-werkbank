@@ -34,7 +34,7 @@ from app.models.progress import Progress
 BACKUP_DIR = "_backups"
 BACKUPS_KEPT = 10
 BLOCK_TYPES = {"text", "table", "snippet", "steps", "questions", "image", "note"}
-REQUIRED_TOP_LEVEL = {"schema_version", "workbook", "levels", "days"}
+REQUIRED_TOP_LEVEL = {"schema_version", "workbook", "levels", "days", "modules"}
 
 DEFAULT_LEVELS = {
     "understand": {"label": "Verstehen", "color": "blue",
@@ -174,7 +174,7 @@ def missing_locked(catalog: Catalog, locked_map: dict[str, set[str]]) -> dict[st
     Returns ``{task_id: []}`` for a removed task and ``{task_id: [answer ids]}``
     for removed answer fields of a task that still exists.
     """
-    tasks = {t.id: t for d in catalog.days for m in d.modules for t in m.tasks}
+    tasks = {t.id: t for t in catalog.all_tasks()}
     missing: dict[str, list[str]] = {}
     for task_id, answer_ids in sorted(locked_map.items()):
         task = tasks.get(task_id)
@@ -329,24 +329,18 @@ def new_workbook_data(workbook_id: str, title: str, source: dict | None = None) 
         "schema_version": 1,
         "workbook": {"id": workbook_id, "version": "1.0.0", "title": title},
         "levels": copy.deepcopy(DEFAULT_LEVELS),
-        "days": [
+        "modules": [
             {
-                "id": "day-1",
-                "title": "Tag 1",
-                "modules": [
+                "code": "MOD-01",
+                "title": "Erstes Modul",
+                "tasks": [
                     {
-                        "code": "MOD-01",
-                        "title": "Erstes Modul",
-                        "tasks": [
-                            {
-                                "id": "mod01-task-1",
-                                "title": "Erste Aufgabe",
-                                "level": "understand",
-                                "duration": "30m",
-                                "requirement": "Beschreibe hier die Aufgabe.",
-                                "answers": [{"id": "answer", "label": "Deine Antwort:"}],
-                            }
-                        ],
+                        "id": "mod01-task-1",
+                        "title": "Erste Aufgabe",
+                        "level": "understand",
+                        "duration": "30m",
+                        "requirement": "Beschreibe hier die Aufgabe.",
+                        "answers": [{"id": "answer", "label": "Deine Antwort:"}],
                     }
                 ],
             }

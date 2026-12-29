@@ -1222,8 +1222,18 @@
       "title": "Levels",
       "type": "object"
     },
+    "modules": {
+      "default": [],
+      "description": "Modules -> tasks. Apprentices plan their time themselves.",
+      "items": {
+        "$ref": "#/$defs/Module"
+      },
+      "title": "Modules",
+      "type": "array"
+    },
     "days": {
-      "description": "Days -> modules -> tasks.",
+      "default": [],
+      "description": "Older format: modules grouped by day. Use either 'modules' or 'days'.",
       "items": {
         "$ref": "#/$defs/Day"
       },
@@ -1234,8 +1244,7 @@
   "required": [
     "schema_version",
     "workbook",
-    "levels",
-    "days"
+    "levels"
   ],
   "type": "object"
 }

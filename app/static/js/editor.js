@@ -120,12 +120,17 @@
     return id;
   }
 
+  // Modules of the workbook, whether they are listed directly or grouped by day.
+  function allModules() {
+    var list = (state.modules || []).slice();
+    (state.days || []).forEach(function (d) { list = list.concat(d.modules || []); });
+    return list;
+  }
+
   function allTaskIds() {
     var ids = [];
-    (state.days || []).forEach(function (d) {
-      (d.modules || []).forEach(function (m) {
-        (m.tasks || []).forEach(function (task) { ids.push(task.id); });
-      });
+    allModules().forEach(function (m) {
+      (m.tasks || []).forEach(function (task) { ids.push(task.id); });
     });
     return ids;
   }
@@ -294,19 +299,45 @@
       button("add-level", "_levels", "+ " + t("add_level")));
   }
 
-  function taskNumber(day, dayIndex, position, task) {
-    if (task.number) return task.number;
-    var prefix = day.optional ? (day.nav_tag || String(dayIndex + 1)) : String(dayIndex + 1);
-    return prefix + "." + position;
+  function moduleBlock(module, listPath, index, length, number) {
+    var mp = listPath + "." + index;
+    return el("div", { className: "editor-module" },
+      el("div", { className: "editor-head" },
+        el("span", { className: "module-code", "data-mirror": mp + ".code", text: module.code || "" }),
+        el("strong", { "data-mirror": mp + ".title", text: module.title || "" }),
+        itemTools(listPath, index, length)),
+      el("div", { className: "field-grid" },
+        field(t("module_code"), mp + ".code", "text", { mono: true, mirror: mp + ".code" }),
+        field(t("field_title"), mp + ".title", "text", { mirror: mp + ".title" }),
+        field(t("module_objective"), mp + ".objective", "textarea", { wide: true, rows: 2, hint: t("hint_markdown") })),
+      el("ol", { className: "editor-tasks" },
+        (module.tasks || []).map(function (task, ti) {
+          return taskItem(task, mp + ".tasks", ti, module.tasks.length, task.number || (number + "." + (ti + 1)));
+        })),
+      button("add-task", mp + ".tasks", "+ " + t("add_task")));
+  }
+
+  function modulesSection() {
+    if ((state.days || []).length) return daysSection();
+    var list = state.modules || [];
+    return el("section", { className: "editor-section" },
+      el("h2", { className: "section-title", text: t("section_modules") }),
+      el("div", { className: "panel editor-day" },
+        list.map(function (module, mi) {
+          return moduleBlock(module, "modules", mi, list.length, mi + 1);
+        }),
+        button("add-module", "modules", "+ " + t("add_module"), { primary: true })));
   }
 
   function daysSection() {
     var days = state.days || [];
+    var moduleNumber = 0;
     return el("section", { className: "editor-section" },
       el("h2", { className: "section-title", text: t("section_days") }),
+      el("p", { className: "field-hint", text: t("hint_dissolve_days") }),
+      button("dissolve-days", "days", t("dissolve_days")),
       days.map(function (day, di) {
         var dp = "days." + di;
-        var position = 0;
         return el("div", { className: "panel editor-day" },
           el("div", { className: "editor-head" },
             el("span", { className: "micro-label", text: t("day_label", { n: di + 1 }) }),
@@ -320,22 +351,8 @@
             field(t("day_nav_tag"), dp + ".nav_tag", "text", { mono: true }),
             field(t("day_optional"), dp + ".optional", "checkbox")),
           (day.modules || []).map(function (module, mi) {
-            var mp = dp + ".modules." + mi;
-            return el("div", { className: "editor-module" },
-              el("div", { className: "editor-head" },
-                el("span", { className: "module-code", "data-mirror": mp + ".code", text: module.code || "" }),
-                el("strong", { "data-mirror": mp + ".title", text: module.title || "" }),
-                itemTools(dp + ".modules", mi, day.modules.length)),
-              el("div", { className: "field-grid" },
-                field(t("module_code"), mp + ".code", "text", { mono: true, mirror: mp + ".code" }),
-                field(t("field_title"), mp + ".title", "text", { mirror: mp + ".title" }),
-                field(t("module_objective"), mp + ".objective", "textarea", { wide: true, rows: 2, hint: t("hint_markdown") })),
-              el("ol", { className: "editor-tasks" },
-                (module.tasks || []).map(function (task, ti) {
-                  position += 1;
-                  return taskItem(task, mp + ".tasks", ti, module.tasks.length, taskNumber(day, di, position, task));
-                })),
-              button("add-task", mp + ".tasks", "+ " + t("add_task")));
+            moduleNumber += 1;
+            return moduleBlock(module, dp + ".modules", mi, day.modules.length, moduleNumber);
           }),
           button("add-module", dp + ".modules", "+ " + t("add_module")));
       }),
@@ -595,7 +612,7 @@
     form.textContent = "";
     form.appendChild(metaSection());
     form.appendChild(levelsSection());
-    form.appendChild(daysSection());
+    form.appendChild(modulesSection());
     window.scrollTo(0, scroll);
   }
 
@@ -613,11 +630,16 @@
       var ids = state.days.map(function (d) { return d.id; });
       state.days.push({ id: uniqueId("day-" + (state.days.length + 1), ids), title: t("new_day_title"), modules: [] });
     },
+    "dissolve-days": function () {
+      state.modules = allModules();
+      delete state.days;
+      openTasks = {};
+    },
     "add-module": function (path) {
       var list = getPath(path) || [];
       setPath(path, list);
       var codes = [];
-      state.days.forEach(function (d) { (d.modules || []).forEach(function (m) { codes.push(m.code); }); });
+      allModules().forEach(function (m) { codes.push(m.code); });
       list.push({ code: uniqueId("MOD-" + String(codes.length + 1).padStart(2, "0"), codes), title: t("new_module_title"), tasks: [] });
     },
     "add-task": function (path) {
@@ -829,7 +851,7 @@
   function showErrors(errors) {
     // Open every task that contains an error, then mark the fields.
     errors.forEach(function (e) {
-      var m = clientPath(e.path).match(/^(days\.\d+\.modules\.\d+\.tasks\.\d+)/);
+      var m = clientPath(e.path).match(/^((?:days\.\d+\.)?modules\.\d+\.tasks\.\d+)/);
       if (m) {
         var task = getPath(m[1]);
         if (task) openTasks[uid(task)] = true;
@@ -946,12 +968,10 @@
   // ------------------------------------------------------------------ load
 
   function rememberOrigIds() {
-    (state.days || []).forEach(function (d) {
-      (d.modules || []).forEach(function (m) {
-        (m.tasks || []).forEach(function (task) {
-          origIds.set(task, task.id);
-          (task.answers || []).forEach(function (a) { origIds.set(a, a.id); });
-        });
+    allModules().forEach(function (m) {
+      (m.tasks || []).forEach(function (task) {
+        origIds.set(task, task.id);
+        (task.answers || []).forEach(function (a) { origIds.set(a, a.id); });
       });
     });
   }

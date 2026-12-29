@@ -352,8 +352,24 @@ class Catalog(Strict):
     """Workbook metadata."""
     levels: dict[str, Level] = Field(min_length=1)
     """Difficulty levels; tasks reference them by key."""
-    days: list[Day]
-    """Days -> modules -> tasks."""
+    modules: list[Module] = []
+    """Modules -> tasks. Apprentices plan their time themselves."""
+    days: list[Day] = []
+    """Older format: modules grouped by day. Use either 'modules' or 'days'."""
+
+    @model_validator(mode="after")
+    def _one_structure(self) -> Catalog:
+        if self.days and self.modules:
+            raise PydanticCustomError(
+                "days_and_modules", "Use either 'modules' or 'days', not both"
+            )
+        return self
+
+    def all_modules(self) -> list[Module]:
+        return self.modules or [m for d in self.days for m in d.modules]
+
+    def all_tasks(self) -> list[Task]:
+        return [t for m in self.all_modules() for t in m.tasks]
 
 
 # --------------------------------------------------------------------------- cross checks
@@ -385,30 +401,34 @@ def check_references(catalog: Catalog) -> list[ReferenceIssue]:
     task_ids: set[str] = set()
     module_codes: set[str] = set()
 
+    groups: list[tuple[tuple[str | int, ...], Module]] = [
+        (("modules", m), module) for m, module in enumerate(catalog.modules)
+    ]
     for d, day in enumerate(catalog.days):
         if day.id in day_ids:
             issues.append(_dup(("days", d, "id"), "day", day.id))
         day_ids.add(day.id)
-        for m, module in enumerate(day.modules):
-            base = ("days", d, "modules", m)
-            if module.code in module_codes:
-                issues.append(_dup((*base, "code"), "module code", module.code))
-            module_codes.add(module.code)
-            for t, task in enumerate(module.tasks):
-                tloc = (*base, "tasks", t)
-                if task.id in task_ids:
-                    issues.append(_dup((*tloc, "id"), "task", task.id))
-                task_ids.add(task.id)
-                if task.level not in catalog.levels:
-                    defined = ", ".join(catalog.levels)
-                    issues.append(
-                        ReferenceIssue(
-                            loc=(*tloc, "level"),
-                            type="unknown_level",
-                            message=f"Unknown level '{task.level}' (defined: {defined})",
-                            ctx={"level": task.level, "defined": defined},
-                        )
+        groups += [(("days", d, "modules", m), module) for m, module in enumerate(day.modules)]
+
+    for base, module in groups:
+        if module.code in module_codes:
+            issues.append(_dup((*base, "code"), "module code", module.code))
+        module_codes.add(module.code)
+        for t, task in enumerate(module.tasks):
+            tloc = (*base, "tasks", t)
+            if task.id in task_ids:
+                issues.append(_dup((*tloc, "id"), "task", task.id))
+            task_ids.add(task.id)
+            if task.level not in catalog.levels:
+                defined = ", ".join(catalog.levels)
+                issues.append(
+                    ReferenceIssue(
+                        loc=(*tloc, "level"),
+                        type="unknown_level",
+                        message=f"Unknown level '{task.level}' (defined: {defined})",
+                        ctx={"level": task.level, "defined": defined},
                     )
+                )
     return issues
 
 

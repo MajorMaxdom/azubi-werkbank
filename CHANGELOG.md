@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.14.0] - 2026-12-29
+
+### Added
+- Workbooks list their `modules` directly; fixed days are no longer needed.
+  The editor can dissolve the days of an existing workbook.
+
+### Changed
+- Tasks are numbered `<module>.<task>` (before: `<day>.<task>`). Manual `number`
+  values stay. Catalogs with `days` still load.
+
 ## [1.13.0] - 2026-12-29
 
 ### Added

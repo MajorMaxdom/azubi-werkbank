@@ -200,8 +200,7 @@ async def preview(request: Request):
             "workbook": {"id": "preview", "version": "1.0.0", "title": "Vorschau"},
             "levels": {k: v.model_dump() for k, v in levels.items()}
             or {task.level: {"label": task.level, "color": "grey"}},
-            "days": [{"id": "d", "title": "d", "modules": [
-                {"code": "M", "title": "M", "tasks": [task.model_dump(exclude_none=True)]}]}],
+            "modules": [{"code": "M", "title": "M", "tasks": [task.model_dump(exclude_none=True)]}],
         }
     )  # fmt: skip
     view = build_view(catalog, request.app.state.translator)

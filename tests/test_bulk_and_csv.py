@@ -357,7 +357,7 @@ def test_my_tasks_csv_matches_view_and_filters(config):
 
         # Trainer: own responsibilities vs. scope=all.
         mine = parse_csv(boss.get("/my-tasks.csv"))[1:]
-        assert [(r[1], r[4]) for r in mine] == [("anna", "1.2"), ("anna", "1.3")]
+        assert [(r[1], r[4]) for r in mine] == [("anna", "1.2"), ("anna", "2.1")]
         everyone = parse_csv(boss.get("/my-tasks.csv?scope=all"))[1:]
         assert len(everyone) == 9 + 12  # demo: anna, ben, cora; other: all four
         assert 'href="/my-tasks.csv?scope=all"' in boss.get("/my-tasks?scope=all").text

@@ -73,7 +73,7 @@ def _two_day_catalog(data):
 def test_numbering_and_day_load(catalog_data):
     view = build_view(_two_day_catalog(catalog_data))
     numbers = {tid: tv.number for tid, tv in view.tasks_by_id.items()}
-    assert numbers == {"t1": "1.1", "t2": "1.2", "t3": "OPT.1", "t4": "9.9"}
+    assert numbers == {"t1": "1.1", "t2": "1.2", "t3": "2.1", "t4": "9.9"}  # module.task
     day1, final, extra = view.days
     assert day1.load == "2 Aufgaben · ~2,2 h"  # 135 min; half-even like the reference
     assert day1.label == "Tag 1" and day1.nav_tag == "1" and day1.nav_label == "Tag eins"
@@ -82,12 +82,12 @@ def test_numbering_and_day_load(catalog_data):
     assert view.task_count == 4
 
 
-def test_task_numbers_continue_across_modules(catalog_data):
+def test_task_numbers_restart_per_module(catalog_data):
     module = catalog_data["days"][0]["modules"][0]
     second = {"code": "M-02", "title": "Zwei", "tasks": [{**module["tasks"][0], "id": "t9"}]}
     catalog_data["days"][0]["modules"].append(second)
     view = build_view(Catalog.model_validate(catalog_data))
-    assert view.tasks_by_id["t9"].number == "1.2"
+    assert view.tasks_by_id["t9"].number == "2.1"
 
 
 def test_task_hash_ignores_trainer_content(catalog_data):

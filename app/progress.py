@@ -139,16 +139,11 @@ class ProgressStore:
 
 
 def find_task(catalog: Catalog, task_id: str) -> Task | None:
-    for day in catalog.days:
-        for module in day.modules:
-            for task in module.tasks:
-                if task.id == task_id:
-                    return task
-    return None
+    return next((t for t in catalog.all_tasks() if t.id == task_id), None)
 
 
 def all_task_ids(catalog: Catalog) -> set[str]:
-    return {t.id for d in catalog.days for m in d.modules for t in m.tasks}
+    return {t.id for t in catalog.all_tasks()}
 
 
 def _check_text(value: object, answer_id: str) -> str:
@@ -249,7 +244,7 @@ def needs_attention(tp) -> bool:
 
 def orphaned_answers(catalog: Catalog, progress: Progress) -> list[tuple[str, str, AnswerValue]]:
     """Saved answers whose task or answer field no longer exists in the catalog."""
-    tasks = {t.id: t for d in catalog.days for m in d.modules for t in m.tasks}
+    tasks = {t.id: t for t in catalog.all_tasks()}
     orphans = []
     for task_id, tp in sorted(progress.tasks.items()):
         task = tasks.get(task_id)

@@ -29,7 +29,13 @@
   </header>
   <nav class="quicknav" aria-label="{{ t('nav.label') }}">
     {% for d in wb.days %}
+    {% if d.day %}
     <a href="#{{ d.day.id }}"><span class="quicknav-tag">{{ d.nav_tag }}</span> · {{ d.nav_label }}</a>
+    {% else %}
+    {% for m in d.modules %}
+    <a href="#module-{{ m.index }}"><span class="quicknav-tag">{{ m.index }}</span> · {{ m.module.title }}</a>
+    {% endfor %}
+    {% endif %}
     {% endfor %}
   </nav>
 </div>
@@ -76,16 +82,18 @@
   </header>
 
   {% for d in wb.days %}
-  <section class="day{% if d.day.optional %} is-optional{% endif %}" aria-labelledby="{{ d.day.id }}-title">
+  <section class="day{% if d.day and d.day.optional %} is-optional{% endif %}"{% if d.day %} aria-labelledby="{{ d.day.id }}-title"{% endif %}>
+    {% if d.day %}
     <div class="day-banner" id="{{ d.day.id }}">
       <span class="day-label">{{ d.label }}</span>
       <h2 class="day-title" id="{{ d.day.id }}-title">{{ d.day.title }}</h2>
       {% if d.day.subtitle %}<span class="day-sub">{{ d.day.subtitle }}</span>{% endif %}
       <span class="day-load">{{ d.load }}</span>
     </div>
+    {% endif %}
 
     {% for m in d.modules %}
-    <section class="module" data-module="{{ m.module.code }}">
+    <section class="module" id="module-{{ m.index }}" data-module="{{ m.module.code }}">
       <div class="module-head">
         <span class="module-code">{{ m.module.code }}</span>
         <h3 class="module-title">{{ m.module.title }}</h3>
