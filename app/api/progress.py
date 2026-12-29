@@ -19,6 +19,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError
 
+from app.access import may_view
 from app.api.common import UploadRejected, single_upload
 from app.auth import Identity, get_current_user, is_valid_username, verify_json_api
 from app.editor import MAX_ASSET_BYTES
@@ -313,7 +314,7 @@ def reviewed_catalog(
     if user is None or user.role != "apprentice" or not user.may_open(workbook_id):
         raise HTTPException(status_code=404)
     catalog = request.app.state.registry.get(workbook_id)
-    if catalog is None:
+    if catalog is None or not may_view(request, identity, workbook_id):
         raise HTTPException(status_code=404)
     return catalog
 

@@ -12,6 +12,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, ValidationError
 from starlette.concurrency import run_in_threadpool
 
+from app.access import may_view, may_view_entry
 from app.api.admin import localize_error
 from app.api.common import UploadRejected, render, single_upload
 from app.api.progress import read_json
@@ -57,6 +58,8 @@ def _entry(request: Request, workbook_id: str):
     entry = request.app.state.registry.entry_for(workbook_id)
     if entry is None or not entry.path.exists():
         raise HTTPException(status_code=404)
+    if not may_view_entry(request, require_trainer(request), entry):
+        raise HTTPException(status_code=404)
     return entry
 
 
@@ -76,6 +79,19 @@ def _editable(request: Request, workbook_id: str):
     return entry
 
 
+def _listing(request: Request) -> dict[str, Any]:
+    """Workbooks of the list and the "copy from" choice: only the visible ones."""
+    registry = request.app.state.registry
+    identity = require_trainer(request)
+    return {
+        "entries": [e for e in registry.entries() if may_view_entry(request, identity, e)],
+        "catalogs": {
+            wid: c for wid, c in registry.catalogs().items() if may_view(request, identity, wid)
+        },
+        "may_edit": lambda catalog: may_edit(request, catalog, identity),
+    }
+
+
 def _errors(request: Request, errors: list[CatalogError]) -> list[dict[str, str]]:
     t = request.app.state.translator
     return [
@@ -90,13 +106,10 @@ def _errors(request: Request, errors: list[CatalogError]) -> list[dict[str, str]
 def editor_index(
     request: Request, error: str | None = None, deleted: str | None = None
 ) -> HTMLResponse:
-    registry = request.app.state.registry
     return render(
         request,
         "editor_index.html",
-        entries=registry.entries(),
-        catalogs=registry.catalogs(),
-        may_edit=lambda catalog: may_edit(request, catalog, require_trainer(request)),
+        **_listing(request),
         error=error,
         deleted=deleted if deleted and _ID_RE.fullmatch(deleted) else None,
         form={"title": "", "id": "", "source": ""},
@@ -120,9 +133,7 @@ def create_workbook(
             request,
             "editor_index.html",
             status_code=400,
-            entries=registry.entries(),
-            catalogs=registry.catalogs(),
-            may_edit=lambda catalog: may_edit(request, catalog, require_trainer(request)),
+            **_listing(request),
             error=key,
             form=form,
         )
@@ -137,7 +148,7 @@ def create_workbook(
     source_data = None
     if source:
         entry = registry.entry_for(source) if _ID_RE.fullmatch(source) else None
-        if entry is None:
+        if entry is None or not may_view_entry(request, require_trainer(request), entry):
             return fail("editor.error_source")
         source_data, _ = load_for_editor(entry.path)
     data = new_workbook_data(workbook_id, title, source_data)

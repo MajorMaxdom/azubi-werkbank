@@ -83,6 +83,14 @@ def test_login_with_email(config):
 
 
 def test_only_owner_or_coordinator_edits(config):
+    from app.auth import UserDirectory
+
+    with open_client(config, "fach") as fach:
+        # Not involved yet: the workbook does not exist for "other".
+        assert second_client(fach, "other").get("/admin/editor/demo").status_code == 404
+    directory = UserDirectory(config.paths.users)
+    directory.load()
+    directory.assign_supervisors("demo", ["anna"], default="other")
     with open_client(config, "fach") as fach:
         assert fach.get("/admin/editor/demo").status_code == 200
         assert second_client(fach, "koord").get("/admin/editor/demo").status_code == 200
