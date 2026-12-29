@@ -183,7 +183,11 @@ admin:
     username_placeholder: leer lassen für Vorschlag
     name: Name
     role: Rolle
+    role_coordinator: Ausbildungskoordinator
     role_trainer: Fachbetreuer
+    make_coordinator: Zum Koordinator machen
+    make_trainer: Zum Fachbetreuer machen
+    error_self_role: Du kannst deine eigene Rolle nicht ändern.
     role_apprentice: Azubi
     workbooks: Arbeitshefte
     workbooks_hint: Nur für Azubis. Keine Auswahl bedeutet alle Hefte.
@@ -215,7 +219,7 @@ admin:
     error_username: "Ungültiger Benutzername: nur a–z, 0–9 und „-“, Beginn mit Buchstabe oder Ziffer."
     error_exists: Diesen Benutzernamen gibt es bereits.
     error_self: Du kannst dein eigenes Konto nicht deaktivieren.
-    error_supervisor: Als Fachbetreuer können nur Nutzer mit der Rolle Fachbetreuer eingetragen werden.
+    error_supervisor: Als Fachbetreuer können nur Nutzer mit der Rolle Fachbetreuer oder Ausbildungskoordinator eingetragen werden.
     edit: Bearbeiten
     edit_title: "Azubi bearbeiten: {name}"
     edit_intro: Lege fest, welche Arbeitshefte der Azubi bearbeitet und wer sie kontrolliert. Einzelne Aufgaben können einen anderen Fachbetreuer haben.

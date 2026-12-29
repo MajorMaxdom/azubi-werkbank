@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.13.0] - 2026-12-29
+
+### Added
+- Role `coordinator` (Ausbildungskoordinator): administers users and
+  assignments, reviews like a Fachbetreuer and may be entered as one.
+  `werkbank user role <name> <role>` changes roles; the installer creates a
+  coordinator as first user.
+
+### Changed
+- User administration and bulk assignment are reserved for coordinators. While
+  no active coordinator exists, Fachbetreuer keep these rights.
+
 ## [1.12.1] - 2026-12-29
 
 ### Fixed

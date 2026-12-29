@@ -9,7 +9,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.catalog import Id
 
-Role = Literal["trainer", "apprentice"]
+# coordinator ("Ausbildungskoordinator") administers users and assignments and
+# stands above the Fachbetreuer (trainer); both supervise apprentices.
+Role = Literal["coordinator", "trainer", "apprentice"]
+STAFF_ROLES: tuple[str, ...] = ("coordinator", "trainer")
 
 
 class Strict(BaseModel):
@@ -30,8 +33,12 @@ class User(Strict):
     active: bool = True
     supervisors: dict[Id, Supervision] = {}
 
+    @property
+    def is_staff(self) -> bool:
+        return self.role in STAFF_ROLES
+
     def may_open(self, workbook_id: str) -> bool:
-        return self.role == "trainer" or self.workbooks is None or workbook_id in self.workbooks
+        return self.is_staff or self.workbooks is None or workbook_id in self.workbooks
 
     def supervisor_for(self, workbook_id: str, task_id: str) -> str | None:
         supervision = self.supervisors.get(workbook_id)

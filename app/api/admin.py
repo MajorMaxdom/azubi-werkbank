@@ -1,4 +1,5 @@
-"""Admin pages for Fachbetreuer (role ``trainer``): catalogs and users."""
+"""Admin pages. Catalogs and overview: Fachbetreuer and coordinators; user
+administration and assignment: coordinators (see ``app.auth.may_admin``)."""
 
 from __future__ import annotations
 
@@ -12,7 +13,14 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from app.api.account import data_zip_response
 from app.api.common import render
 from app.api.pages import task_rows
-from app.auth import Identity, is_valid_username, require_trainer, suggest_username, verify_form
+from app.auth import (
+    Identity,
+    is_valid_username,
+    require_admin,
+    require_trainer,
+    suggest_username,
+    verify_form,
+)
 from app.csv_export import build_csv, csv_response
 from app.i18n import Translator
 from app.loader import CatalogError, Entry
@@ -25,7 +33,10 @@ from app.theme import contrast_warnings
 router = APIRouter(prefix="/admin", dependencies=[Depends(require_trainer)])
 
 _ID_RE = re.compile(ID_PATTERN)
-Trainer = Annotated[Identity, Depends(require_trainer)]
+Admin = Annotated[Identity, Depends(require_admin)]
+ADMIN = [Depends(require_admin)]
+ADMIN_FORM = [Depends(require_admin), Depends(verify_form)]
+ROLES = ("coordinator", "trainer", "apprentice")
 
 _PATTERN_FIELDS = {"id": "id", "duration": "duration", "version": "version"}
 
@@ -135,9 +146,9 @@ def supervisor_warnings(request: Request, username: str, user: User) -> list[str
                 warnings.append(t("admin.users.warn_task", workbook=wid, task=task_id))
         for name in names:
             other = users.get(name)
-            if other is None or other.role != "trainer":
+            if other is None or not other.is_staff:
                 warnings.append(t("admin.users.warn_supervisor", user=name))
-    if user.role == "trainer" and user.supervisors:
+    if user.is_staff and user.supervisors:
         warnings.append(t("admin.users.warn_trainer_supervisors"))
     return warnings
 
@@ -184,12 +195,12 @@ def page(request: Request, status_code: int = 200, **context) -> HTMLResponse:
     )
 
 
-@router.get("/users", response_class=HTMLResponse)
+@router.get("/users", dependencies=ADMIN, response_class=HTMLResponse)
 def list_users(request: Request) -> HTMLResponse:
     return page(request)
 
 
-@router.post("/users", dependencies=[Depends(verify_form)], response_class=HTMLResponse)
+@router.post("/users", dependencies=ADMIN_FORM, response_class=HTMLResponse)
 def create_user(
     request: Request,
     name: Annotated[str, Form(max_length=200)] = "",
@@ -205,7 +216,7 @@ def create_user(
     error = None
     if not name:
         error = "admin.users.error_name"
-    elif role not in ("trainer", "apprentice"):
+    elif role not in ROLES:
         error = "admin.users.error_role"
     if not username and not error:
         username = suggest_username(name, existing)
@@ -227,18 +238,16 @@ def _target(request: Request, username: str, identity: Identity) -> str:
     return username
 
 
-@router.post(
-    "/users/{username}/reset", dependencies=[Depends(verify_form)], response_class=HTMLResponse
-)
-def reset_user(request: Request, username: str, identity: Trainer) -> HTMLResponse:
+@router.post("/users/{username}/reset", dependencies=ADMIN_FORM, response_class=HTMLResponse)
+def reset_user(request: Request, username: str, identity: Admin) -> HTMLResponse:
     username = _target(request, username, identity)
     link = request.app.state.accounts.reset_access(username)
     user = request.app.state.users.get(username)
     return page(request, invite={"username": username, "name": user.name, "link": link})
 
 
-@router.post("/users/{username}/deactivate", dependencies=[Depends(verify_form)])
-def deactivate_user(request: Request, username: str, identity: Trainer):
+@router.post("/users/{username}/deactivate", dependencies=ADMIN_FORM)
+def deactivate_user(request: Request, username: str, identity: Admin):
     username = _target(request, username, identity)
     if username == identity.username:
         return page(request, status_code=400, error="admin.users.error_self")
@@ -246,10 +255,28 @@ def deactivate_user(request: Request, username: str, identity: Trainer):
     return RedirectResponse("/admin/users", status_code=303)
 
 
-@router.post("/users/{username}/activate", dependencies=[Depends(verify_form)])
-def activate_user(request: Request, username: str, identity: Trainer) -> RedirectResponse:
+@router.post("/users/{username}/activate", dependencies=ADMIN_FORM)
+def activate_user(request: Request, username: str, identity: Admin) -> RedirectResponse:
     username = _target(request, username, identity)
     request.app.state.accounts.set_active(username, True)
+    return RedirectResponse("/admin/users", status_code=303)
+
+
+@router.post("/users/{username}/role", dependencies=ADMIN_FORM)
+def change_role(
+    request: Request,
+    username: str,
+    identity: Admin,
+    role: Annotated[str, Form(max_length=20)] = "",
+):
+    """Switch a staff account between Fachbetreuer and coordinator."""
+    username = _target(request, username, identity)
+    if username == identity.username:
+        return page(request, status_code=400, error="admin.users.error_self_role")
+    user = request.app.state.users.get(username)
+    if not user.is_staff or role not in ("coordinator", "trainer"):
+        return page(request, status_code=400, error="admin.users.error_role")
+    request.app.state.users.set_role(username, role)
     return RedirectResponse("/admin/users", status_code=303)
 
 
@@ -257,7 +284,7 @@ def activate_user(request: Request, username: str, identity: Trainer) -> Redirec
 
 
 @router.get("/users/{username}/data")
-def user_data(request: Request, username: str, identity: Trainer) -> Response:
+def user_data(request: Request, username: str, identity: Admin) -> Response:
     username = _target(request, username, identity)
     return data_zip_response(request, username)
 
@@ -321,20 +348,18 @@ def delete_page(
 
 
 @router.get("/users/{username}/delete", response_class=HTMLResponse)
-def confirm_delete(request: Request, username: str, identity: Trainer) -> HTMLResponse:
+def confirm_delete(request: Request, username: str, identity: Admin) -> HTMLResponse:
     username = _target(request, username, identity)
     if username == identity.username:
         return page(request, status_code=400, error="user_delete.error_self")
     return delete_page(request, username)
 
 
-@router.post(
-    "/users/{username}/delete", dependencies=[Depends(verify_form)], response_class=HTMLResponse
-)
+@router.post("/users/{username}/delete", dependencies=ADMIN_FORM, response_class=HTMLResponse)
 def delete_user(
     request: Request,
     username: str,
-    identity: Trainer,
+    identity: Admin,
     confirm: Annotated[str, Form(max_length=200)] = "",
 ) -> HTMLResponse:
     username = _target(request, username, identity)
@@ -355,7 +380,7 @@ def delete_user(
 def _trainers(request: Request) -> list[tuple[str, User]]:
     users = request.app.state.users.all()
     return sorted(
-        ((name, u) for name, u in users.items() if u.role == "trainer"),
+        ((name, u) for name, u in users.items() if u.is_staff),
         key=lambda item: item[1].name.lower(),
     )
 
@@ -387,7 +412,7 @@ def _apprentice(request: Request, username: str) -> User:
     return user
 
 
-@router.get("/users/{username}", response_class=HTMLResponse)
+@router.get("/users/{username}", dependencies=ADMIN, response_class=HTMLResponse)
 def edit_user(request: Request, username: str) -> HTMLResponse:
     user = _apprentice(request, username)
     if user.role != "apprentice":
@@ -395,7 +420,7 @@ def edit_user(request: Request, username: str) -> HTMLResponse:
     return edit_page(request, username, user)
 
 
-@router.post("/users/{username}", dependencies=[Depends(verify_form)], response_class=HTMLResponse)
+@router.post("/users/{username}", dependencies=ADMIN_FORM, response_class=HTMLResponse)
 async def save_user(request: Request, username: str) -> HTMLResponse:
     user = _apprentice(request, username)
     if user.role != "apprentice":
@@ -645,7 +670,7 @@ def assign_page(
     )
 
 
-@router.get("/assign", response_class=HTMLResponse)
+@router.get("/assign", dependencies=ADMIN, response_class=HTMLResponse)
 def assign(request: Request, workbook: str | None = None) -> HTMLResponse:
     registry = request.app.state.registry
     if workbook is None:
@@ -655,7 +680,7 @@ def assign(request: Request, workbook: str | None = None) -> HTMLResponse:
     return assign_page(request, workbook)
 
 
-@router.post("/assign", dependencies=[Depends(verify_form)], response_class=HTMLResponse)
+@router.post("/assign", dependencies=ADMIN_FORM, response_class=HTMLResponse)
 async def save_assign(request: Request) -> HTMLResponse:
     form = await request.form()
     registry = request.app.state.registry

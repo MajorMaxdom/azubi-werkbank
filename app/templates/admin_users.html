@@ -39,9 +39,9 @@
       <tr>
         <td class="mono">{% if row.user.role == 'apprentice' %}<a href="/admin/users/{{ row.username }}">{{ row.username }}</a>{% else %}{{ row.username }}{% endif %}</td>
         <td>{{ row.user.name }}</td>
-        <td>{{ t('admin.users.role_trainer') if row.user.role == 'trainer' else t('admin.users.role_apprentice') }}</td>
+        <td>{% if row.user.role == 'coordinator' %}{{ t('admin.users.role_coordinator') }}{% elif row.user.role == 'trainer' %}{{ t('admin.users.role_trainer') }}{% else %}{{ t('admin.users.role_apprentice') }}{% endif %}</td>
         <td class="mono">
-          {% if row.user.role == 'trainer' or row.user.workbooks is none %}{{ t('admin.users.all_workbooks') }}{% else %}{{ row.user.workbooks | join(', ') or t('admin.users.no_workbooks') }}{% endif %}
+          {% if row.user.is_staff or row.user.workbooks is none %}{{ t('admin.users.all_workbooks') }}{% else %}{{ row.user.workbooks | join(', ') or t('admin.users.no_workbooks') }}{% endif %}
           {% for wid, sup in row.user.supervisors.items() %}
           <div class="supervision">{{ t('admin.users.supervisor_line', workbook=wid, user=sup.default or t('admin.users.nobody')) }}{% if sup.tasks %} {{ t('admin.users.supervisor_tasks', count=sup.tasks | length) }}{% endif %}</div>
           {% endfor %}
@@ -49,6 +49,13 @@
         <td><span class="status status-{{ row.status }}">{{ row.status_label }}</span></td>
         <td class="actions">
           {% if row.user.role == 'apprentice' %}<a class="button button-quiet" href="/admin/users/{{ row.username }}">{{ t('admin.users.edit') }}</a>{% endif %}
+          {% if row.user.is_staff and identity.username != row.username %}
+          <form method="post" action="/admin/users/{{ row.username }}/role" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="role" value="{{ 'trainer' if row.user.role == 'coordinator' else 'coordinator' }}">
+            <button type="submit" class="button button-quiet">{{ t('admin.users.make_trainer' if row.user.role == 'coordinator' else 'admin.users.make_coordinator') }}</button>
+          </form>
+          {% endif %}
           <form method="post" action="/admin/users/{{ row.username }}/reset" class="inline-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button type="submit" class="button button-quiet">{{ t('admin.users.reset') }}</button>
@@ -103,8 +110,9 @@
   </div>
   <fieldset class="field">
     <legend class="micro-label">{{ t('admin.users.role') }}</legend>
-    <label class="option"><input type="radio" name="role" value="apprentice"{% if form.role != 'trainer' %} checked{% endif %}><span>{{ t('admin.users.role_apprentice') }}</span></label>
+    <label class="option"><input type="radio" name="role" value="apprentice"{% if form.role not in ('trainer', 'coordinator') %} checked{% endif %}><span>{{ t('admin.users.role_apprentice') }}</span></label>
     <label class="option"><input type="radio" name="role" value="trainer"{% if form.role == 'trainer' %} checked{% endif %}><span>{{ t('admin.users.role_trainer') }}</span></label>
+    <label class="option"><input type="radio" name="role" value="coordinator"{% if form.role == 'coordinator' %} checked{% endif %}><span>{{ t('admin.users.role_coordinator') }}</span></label>
   </fieldset>
   {% if catalogs %}
   <fieldset class="field">

@@ -467,7 +467,7 @@ def my_task_groups(
 ) -> MyTasks:
     """The groups and rows of "Meine Aufgaben" for the given filters (HTML and CSV)."""
     t = request.app.state.translator
-    role = identity.user.role
+    role = "trainer" if identity.is_trainer else "apprentice"
     states = TASK_FILTERS[role].get(filter)
     active = filter if states else "all"
     everyone = identity.is_trainer and scope == "all"

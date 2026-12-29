@@ -72,7 +72,8 @@ def utcnow() -> datetime:
 
 USERS_HEADER = """\
 # Users of Azubi-Werkbank. Human-editable; the app keeps comments.
-# Roles: trainer (Fachbetreuer) | apprentice. See docs/PLAN.md section 3.
+# Roles: coordinator (Ausbildungskoordinator) | trainer (Fachbetreuer) | apprentice.
+# See docs/PLAN.md section 3.
 """
 
 
@@ -123,6 +124,14 @@ class UserDirectory:
                 seq.fa.set_flow_style()
                 entry["workbooks"] = seq
             users[username] = entry
+
+        self._modify(change)
+
+    def set_role(self, username: str, role: Role) -> None:
+        def change(users: CommentedMap) -> None:
+            if username not in users:
+                raise KeyError(username)
+            users[username]["role"] = role
 
         self._modify(change)
 
@@ -758,10 +767,26 @@ def suggest_username(full_name: str, existing: Iterable[str]) -> str:
 class Identity:
     username: str
     user: User
+    can_admin: bool = False  # user administration and assignment, see may_admin()
 
     @property
     def is_trainer(self) -> bool:
-        return self.user.role == "trainer"
+        """May review apprentices: Fachbetreuer and Ausbildungskoordinatoren."""
+        return self.user.is_staff
+
+    @property
+    def is_coordinator(self) -> bool:
+        return self.user.role == "coordinator"
+
+
+def may_admin(user: User, users: dict[str, User]) -> bool:
+    """Coordinators administer. As long as no active coordinator exists (e.g. right
+    after an update), Fachbetreuer keep doing it so nobody is locked out."""
+    if user.role == "coordinator":
+        return True
+    return user.role == "trainer" and not any(
+        u.role == "coordinator" and u.active for u in users.values()
+    )
 
 
 class Sessions:
@@ -870,7 +895,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
         ):
             request.state.set_session = "clear"
             return
-        request.state.identity = Identity(username=username, user=user)
+        request.state.identity = Identity(
+            username=username, user=user, can_admin=may_admin(user, state.users.all())
+        )
         if now - payload["last_seen"] >= SESSION_REFRESH_SECONDS:
             value = sessions.encode(username, cred.session_version, payload.get("issued_at", now))
             request.state.set_session = (value, int(sessions.idle.total_seconds()))
@@ -915,6 +942,13 @@ def get_current_user(request: Request) -> Identity:
 def require_trainer(request: Request) -> Identity:
     identity = get_current_user(request)
     if not identity.is_trainer:
+        raise Forbidden
+    return identity
+
+
+def require_admin(request: Request) -> Identity:
+    identity = get_current_user(request)
+    if not identity.can_admin:
         raise Forbidden
     return identity
 
