@@ -1251,3 +1251,15 @@ details.thread:not(.has-comments) > summary { color: var(--muted); }
 .upload-list img { max-width: min(320px, 100%); max-height: 240px; border: 1px solid var(--line); background: var(--card); }
 .is-export .upload-list img { max-width: 100%; max-height: none; }
 .orphans dd { white-space: pre-wrap; }
+
+/* ---------------------------------------------------------------- greeting, hand in, preview */
+
+.greeting { margin: 0 0 6px; color: var(--muted); font-weight: 600; }
+.submit-box { margin-top: 32px; }
+.submit-status { margin: 10px 0 0; font-weight: 600; }
+.email-form { display: flex; gap: 4px; }
+.email-form input { min-width: 170px; }
+.preview-dialog { width: min(820px, calc(100vw - 24px)); max-height: 90vh; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); }
+.preview-dialog form { text-align: right; margin-bottom: 8px; }
+.is-export .submit-box { display: none; }
+@media print { .submit-box { display: none; } }

@@ -4,6 +4,17 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.17.0] - 2026-12-29
+
+### Added
+- Optional e-mail notifications (SMTP): tasks handed in, questions, answers
+  and reminders to keep a workbook current. Users have an optional `email` and
+  may sign in with it.
+- "Speichern und zur Kontrolle abgeben" at the end of a workbook.
+- Workbook keys `audience` and `owner` (responsible Fachbetreuer; only they and
+  coordinators edit it in the browser).
+- Editor: "Vorschau" in the fixed top bar. Greeting with the name.
+
 ## [1.16.0] - 2026-12-29
 
 ### Added

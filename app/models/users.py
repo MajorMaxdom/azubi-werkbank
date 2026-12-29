@@ -19,6 +19,9 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+EMAIL_PATTERN = r"^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$"
+
+
 class Supervision(Strict):
     """Fachbetreuer for one workbook of an apprentice."""
 
@@ -29,6 +32,7 @@ class Supervision(Strict):
 class User(Strict):
     name: str = Field(min_length=1)
     role: Role
+    email: str | None = Field(None, pattern=EMAIL_PATTERN, max_length=254)
     workbooks: list[Id] | None = None  # None = all workbooks
     active: bool = True
     supervisors: dict[Id, Supervision] = {}

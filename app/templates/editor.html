@@ -10,8 +10,13 @@
 </div>
 <div class="editor-bar">
   <span class="editor-status" data-editor-status role="status" aria-live="polite">{{ t('editor.loading') }}</span>
+  <button type="button" class="button button-quiet" data-editor-preview disabled>{{ t('editor.preview') }}</button>
   <button type="button" class="button" data-editor-save disabled>{{ t('editor.save') }}</button>
 </div>
+<dialog class="preview-dialog" data-preview-dialog aria-label="{{ t('editor.preview') }}">
+  <form method="dialog"><button class="button button-quiet">{{ t('editor.preview_close') }}</button></form>
+  <div class="editor-preview" data-preview="_dialog"></div>
+</dialog>
 <div data-editor-messages aria-live="assertive"></div>
 <div data-editor="{{ workbook_id }}" data-text-failed="{{ t('editor.load_failed') }}">
   <div data-editor-form class="editor-form"></div>

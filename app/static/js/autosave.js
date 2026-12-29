@@ -337,6 +337,36 @@
     }
   });
 
+  // ------------------------------------------------------------------ hand in
+
+  root.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-submit]");
+    if (!button) return;
+    var note = root.querySelector("[data-submit-status]");
+    function show(name, count) {
+      button.disabled = false;
+      note.hidden = false;
+      note.textContent = (button.getAttribute("data-text-" + name) || "").replace("{count}", count);
+    }
+    button.disabled = true;
+    flushAll();
+    var waited = 0;
+    (function whenSaved() {
+      if (fatal || waited > 10000) return show("failed");
+      if (busy()) {
+        waited += 100;
+        return setTimeout(whenSaved, 100);
+      }
+      fetch(button.getAttribute("data-url"), { method: "POST", credentials: "same-origin", headers: { "X-Workbook": "1" } })
+        .then(function (response) {
+          if (!response.ok) return show("failed");
+          return response.json().then(function (data) {
+            show(data.submitted ? "done" : "nothing", data.submitted);
+          });
+        }, function () { show("failed"); });
+    })();
+  });
+
   // ------------------------------------------------------------------ events
 
   var reviewUser = root.getAttribute("data-review-user");

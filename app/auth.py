@@ -127,6 +127,23 @@ class UserDirectory:
 
         self._modify(change)
 
+    def find_by_email(self, email: str) -> str | None:
+        """The username with this address, if exactly one user has it."""
+        wanted = email.strip().lower()
+        found = [n for n, u in self.all().items() if u.email and u.email.lower() == wanted]
+        return found[0] if len(found) == 1 else None
+
+    def set_email(self, username: str, email: str | None) -> None:
+        def change(users: CommentedMap) -> None:
+            if username not in users:
+                raise KeyError(username)
+            if email:
+                users[username]["email"] = email
+            else:
+                users[username].pop("email", None)
+
+        self._modify(change)
+
     def set_role(self, username: str, role: Role) -> None:
         def change(users: CommentedMap) -> None:
             if username not in users:

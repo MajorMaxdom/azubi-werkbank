@@ -37,6 +37,7 @@ class TaskProgress(Lenient):
     done: bool = False
     done_at: datetime | None = None
     task_hash: str | None = None
+    submitted_at: datetime | None = None  # last "zur Kontrolle abgeben"
     updated_at: datetime | None = None
     review: Review | None = None
     review_history: list[Review] = []  # earlier reviews, oldest first

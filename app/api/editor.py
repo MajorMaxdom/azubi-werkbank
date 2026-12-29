@@ -15,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.admin import localize_error
 from app.api.common import UploadRejected, render, single_upload
 from app.api.progress import read_json
-from app.auth import Identity, require_trainer, verify_form, verify_json_api_any
+from app.auth import Forbidden, Identity, require_trainer, verify_form, verify_json_api_any
 from app.editor import (
     MAX_ASSET_BYTES,
     AssetTooLarge,
@@ -60,6 +60,22 @@ def _entry(request: Request, workbook_id: str):
     return entry
 
 
+def may_edit(request: Request, catalog: Catalog | None, identity: Identity) -> bool:
+    """A workbook with a responsible Fachbetreuer is edited by them or a coordinator."""
+    owner = catalog.workbook.owner if catalog else None
+    if owner is None or identity.can_admin or owner == identity.username:
+        return True
+    user = request.app.state.users.get(owner)
+    return user is None or not user.active or not user.is_staff
+
+
+def _editable(request: Request, workbook_id: str):
+    entry = _entry(request, workbook_id)
+    if not may_edit(request, entry.catalog, require_trainer(request)):
+        raise Forbidden
+    return entry
+
+
 def _errors(request: Request, errors: list[CatalogError]) -> list[dict[str, str]]:
     t = request.app.state.translator
     return [
@@ -80,6 +96,7 @@ def editor_index(
         "editor_index.html",
         entries=registry.entries(),
         catalogs=registry.catalogs(),
+        may_edit=lambda catalog: may_edit(request, catalog, require_trainer(request)),
         error=error,
         deleted=deleted if deleted and _ID_RE.fullmatch(deleted) else None,
         form={"title": "", "id": "", "source": ""},
@@ -105,6 +122,7 @@ def create_workbook(
             status_code=400,
             entries=registry.entries(),
             catalogs=registry.catalogs(),
+            may_edit=lambda catalog: may_edit(request, catalog, require_trainer(request)),
             error=key,
             form=form,
         )
@@ -123,6 +141,10 @@ def create_workbook(
             return fail("editor.error_source")
         source_data, _ = load_for_editor(entry.path)
     data = new_workbook_data(workbook_id, title, source_data)
+    identity = require_trainer(request)
+    data["workbook"].pop("owner", None)
+    if not identity.is_coordinator:
+        data["workbook"]["owner"] = identity.username
     catalog, _errors = validate(data)
     if catalog is None:
         return fail("editor.error_source")
@@ -133,7 +155,7 @@ def create_workbook(
 
 @router.get("/admin/editor/{workbook_id}", response_class=HTMLResponse)
 def editor_page(request: Request, workbook_id: str) -> HTMLResponse:
-    entry = _entry(request, workbook_id)
+    entry = _editable(request, workbook_id)
     return render(request, "editor.html", workbook_id=workbook_id, entry=entry)
 
 
@@ -153,11 +175,15 @@ def strings(request: Request) -> dict[str, Any]:
 
 @api.get("/{workbook_id}")
 def load(request: Request, workbook_id: str) -> dict[str, Any]:
-    entry = _entry(request, workbook_id)
+    entry = _editable(request, workbook_id)
     data, base_hash = load_for_editor(entry.path)
     locked_map = locked_ids(request.app.state.config.paths.progress, workbook_id)
     return {
         "data": data,
+        "staff": sorted(
+            ([n, u.name] for n, u in request.app.state.users.all().items() if u.is_staff),
+            key=lambda item: item[1].lower(),
+        ),
         "base_hash": base_hash,
         "file": entry.path.name,
         "locked": {tid: sorted(aids) for tid, aids in locked_map.items()},
@@ -230,7 +256,7 @@ class SaveRequest(BaseModel):
 
 @api.post("/{workbook_id}")
 async def store(request: Request, workbook_id: str):
-    entry = _entry(request, workbook_id)
+    entry = _editable(request, workbook_id)
     try:
         body = SaveRequest.model_validate(await read_json(request))
     except ValidationError:
@@ -271,7 +297,7 @@ def _asset_src(workbook_id: str, name: str) -> str:
 
 @api.get("/{workbook_id}/assets")
 def assets(request: Request, workbook_id: str) -> list[dict[str, Any]]:
-    _entry(request, workbook_id)
+    _editable(request, workbook_id)
     directory = asset_directory(request.app.state.config.paths.workbooks, workbook_id)
     return [{"src": _asset_src(workbook_id, a["name"]), **a} for a in list_assets(directory)]
 
@@ -279,7 +305,7 @@ def assets(request: Request, workbook_id: str) -> list[dict[str, Any]]:
 @api.post("/{workbook_id}/assets")
 async def upload_asset(request: Request, workbook_id: str):
     """Store one uploaded image (multipart field ``file``) for this workbook."""
-    _entry(request, workbook_id)
+    _editable(request, workbook_id)
     try:
         async with single_upload(request, MAX_ASSET_BYTES) as upload:
 
@@ -322,7 +348,7 @@ def _asset_usage(request: Request) -> dict[str, list[str]]:
 @api.post("/{workbook_id}/assets/{name}/delete")
 def delete_asset(request: Request, workbook_id: str, name: str):
     """Remove an image that nothing in any loaded workbook uses."""
-    _entry(request, workbook_id)
+    _editable(request, workbook_id)
     src = _delete_unused_asset(request, workbook_id, name)
     if src is None:
         return JSONResponse({"error": "in_use"}, status_code=409)
@@ -334,7 +360,7 @@ def delete_asset(request: Request, workbook_id: str, name: str):
 
 @router.get("/admin/editor/{workbook_id}/assets", response_class=HTMLResponse)
 def assets_page(request: Request, workbook_id: str, done: str = "") -> HTMLResponse:
-    entry = _entry(request, workbook_id)
+    entry = _editable(request, workbook_id)
     directory = asset_directory(request.app.state.config.paths.workbooks, workbook_id)
     usage = _asset_usage(request)
     images = []
@@ -358,7 +384,7 @@ def assets_page(request: Request, workbook_id: str, done: str = "") -> HTMLRespo
     "/admin/editor/{workbook_id}/assets/{name}/delete", dependencies=[Depends(verify_form)]
 )
 def delete_asset_form(request: Request, workbook_id: str, name: str) -> RedirectResponse:
-    _entry(request, workbook_id)
+    _editable(request, workbook_id)
     src = _delete_unused_asset(request, workbook_id, name)
     result = "deleted" if src else "in_use"
     return RedirectResponse(f"/admin/editor/{workbook_id}/assets?done={result}", status_code=303)
@@ -366,7 +392,7 @@ def delete_asset_form(request: Request, workbook_id: str, name: str) -> Redirect
 
 @router.post("/admin/editor/{workbook_id}/assets/cleanup", dependencies=[Depends(verify_form)])
 def cleanup_assets(request: Request, workbook_id: str) -> RedirectResponse:
-    _entry(request, workbook_id)
+    _editable(request, workbook_id)
     directory = asset_directory(request.app.state.config.paths.workbooks, workbook_id)
     for asset in list_assets(directory):
         _delete_unused_asset(request, workbook_id, asset["name"])
@@ -394,7 +420,7 @@ def _delete_summary(request: Request, workbook_id: str, entry) -> dict[str, Any]
 
 @router.get("/admin/editor/{workbook_id}/delete", response_class=HTMLResponse)
 def delete_workbook_page(request: Request, workbook_id: str) -> HTMLResponse:
-    entry = _entry(request, workbook_id)
+    entry = _editable(request, workbook_id)
     return render(
         request,
         "editor_delete.html",
@@ -414,7 +440,7 @@ def delete_workbook(
     delete_progress: Annotated[str, Form(max_length=5)] = "",
     delete_assets: Annotated[str, Form(max_length=5)] = "",
 ):
-    entry = _entry(request, workbook_id)
+    entry = _editable(request, workbook_id)
     if confirm.strip() != workbook_id:
         return render(
             request,

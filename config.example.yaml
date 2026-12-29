@@ -39,3 +39,10 @@ timezone: Europe/Berlin
 # __Host- cookies with the Secure flag. Only set to false for plain-HTTP
 # testing without Caddy (browsers drop Secure cookies over http://).
 secure_cookies: true
+# E-mail notifications (optional): set smtp_host and mail_from to enable them.
+smtp_host: null           # e.g. mail.example.de
+smtp_port: 587
+smtp_security: starttls   # starttls | tls | none
+smtp_user: null
+smtp_password_file: null  # or environment variable WERKBANK_SMTP_PASSWORD
+mail_from: null           # e.g. werkbank@example.de

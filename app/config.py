@@ -48,6 +48,14 @@ class Config(BaseModel):
     # Caddy: certificate (with chain) and private key. Both or neither.
     tls_cert: Path | None = None
     tls_key: Path | None = None
+    # E-mail notifications; off unless smtp_host and mail_from are set. The
+    # password comes from smtp_password_file or $WERKBANK_SMTP_PASSWORD.
+    smtp_host: str | None = None
+    smtp_port: int = Field(587, ge=1, le=65535)
+    smtp_security: Literal["starttls", "tls", "none"] = "starttls"
+    smtp_user: str | None = None
+    smtp_password_file: Path | None = None
+    mail_from: str | None = None
 
     @model_validator(mode="after")
     def _tls_pair(self) -> Config:
@@ -94,7 +102,7 @@ class Config(BaseModel):
         resolved = {name: resolve(value) for name, value in self.paths.model_dump().items()}
         tls = {
             name: resolve(value)
-            for name in ("tls_cert", "tls_key")
+            for name in ("tls_cert", "tls_key", "smtp_password_file")
             if (value := getattr(self, name)) is not None
         }
         return self.model_copy(update={"paths": Paths(**resolved), **tls})

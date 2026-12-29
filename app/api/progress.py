@@ -15,13 +15,14 @@ import json
 from datetime import timedelta
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError
 
 from app.api.common import UploadRejected, single_upload
 from app.auth import Identity, get_current_user, is_valid_username, verify_json_api
 from app.editor import MAX_ASSET_BYTES
+from app.mail import notify
 from app.models.catalog import Catalog, HeaderField
 from app.models.progress import Comment, Progress, Review, Signoff, TaskProgress
 from app.progress import (
@@ -33,6 +34,7 @@ from app.progress import (
     all_task_ids,
     find_task,
     has_content,
+    needs_check,
     utcnow,
     validate_answers,
     validate_header,
@@ -159,6 +161,39 @@ async def patch_task(request: Request, workbook_id: str, task_id: str, identity:
         },
         "progress": summary(catalog, progress),
     }
+
+
+@router.post("/{workbook_id}/submit")
+def submit(request: Request, workbook_id: str, identity: CurrentUser, background: BackgroundTasks):
+    """Hand in every finished task not handed in since its last change and tell
+    the responsible Fachbetreuer."""
+    catalog = apprentice_catalog(request, workbook_id, identity)
+    ids = [t.id for t in catalog.all_tasks()]
+    handed_in: list[str] = []
+
+    def change(progress: Progress) -> None:
+        now = utcnow()
+        for task_id in ids:
+            tp = progress.tasks.get(task_id)
+            if not needs_check(tp):
+                continue
+            if tp.submitted_at and tp.updated_at and tp.submitted_at >= tp.updated_at:
+                continue
+            tp.submitted_at = now
+            handed_in.append(task_id)
+
+    request.app.state.progress.update(catalog, identity.username, change)
+    supervisors = [identity.user.supervisor_for(workbook_id, tid) for tid in handed_in]
+    notify(
+        request,
+        background,
+        [s for s in supervisors if s],
+        "submitted",
+        f"/workbooks/{workbook_id}/users/{identity.username}",
+        apprentice=identity.user.name,
+        workbook=catalog.workbook.title,
+    )
+    return {"submitted": len(handed_in)}
 
 
 # --------------------------------------------------------------------------- image answers
@@ -370,7 +405,12 @@ class CommentPost(BaseModel):
 
 
 async def add_comment(
-    request: Request, catalog: Catalog, owner: str, task_id: str, identity: Identity
+    request: Request,
+    catalog: Catalog,
+    owner: str,
+    task_id: str,
+    identity: Identity,
+    background: BackgroundTasks,
 ):
     """Append a message by the session user to ``owner``'s thread of ``task_id``."""
     if find_task(catalog, task_id) is None:
@@ -395,6 +435,22 @@ async def add_comment(
         progress.tasks[task_id] = tp
 
     progress = request.app.state.progress.update(catalog, owner, change)
+    wid = catalog.workbook.id
+    if identity.is_trainer:
+        to, kind, path = owner, "answered", f"/workbooks/{wid}#task-{task_id}"
+    else:
+        to = identity.user.supervisor_for(wid, task_id)
+        kind, path = "question", f"/workbooks/{wid}/users/{owner}#task-{task_id}"
+    if to:
+        notify(
+            request,
+            background,
+            [to],
+            kind,
+            path,
+            sender=identity.user.name,
+            workbook=catalog.workbook.title,
+        )
     return {
         "updated_at": progress.updated_at,
         "comment": comment,
@@ -404,14 +460,25 @@ async def add_comment(
 
 
 @router.post("/{workbook_id}/tasks/{task_id}/comments")
-async def post_own_comment(request: Request, workbook_id: str, task_id: str, identity: CurrentUser):
+async def post_own_comment(
+    request: Request,
+    workbook_id: str,
+    task_id: str,
+    identity: CurrentUser,
+    background: BackgroundTasks,
+):
     catalog = apprentice_catalog(request, workbook_id, identity)
-    return await add_comment(request, catalog, identity.username, task_id, identity)
+    return await add_comment(request, catalog, identity.username, task_id, identity, background)
 
 
 @router.post("/{workbook_id}/users/{username}/tasks/{task_id}/comments")
 async def post_review_comment(
-    request: Request, workbook_id: str, username: str, task_id: str, identity: CurrentUser
+    request: Request,
+    workbook_id: str,
+    username: str,
+    task_id: str,
+    identity: CurrentUser,
+    background: BackgroundTasks,
 ):
     catalog = reviewed_catalog(request, workbook_id, username, identity)
-    return await add_comment(request, catalog, username, task_id, identity)
+    return await add_comment(request, catalog, username, task_id, identity, background)

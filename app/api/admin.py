@@ -5,9 +5,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.api.account import data_zip_response
@@ -24,8 +25,9 @@ from app.auth import (
 from app.csv_export import build_csv, csv_response
 from app.i18n import Translator
 from app.loader import CatalogError, Entry
+from app.mail import notify
 from app.models.catalog import ID_PATTERN
-from app.models.users import User
+from app.models.users import EMAIL_PATTERN, User
 from app.progress import CorruptProgress, needs_check
 from app.renderer import german_date, local_now
 from app.theme import contrast_warnings
@@ -71,6 +73,9 @@ class CatalogRow:
     status_label: str
     errors: list[tuple[CatalogError, str]]
     warnings: list[str]
+    owner_name: str = ""
+    changed_at: datetime | None = None
+    remind: bool = False
 
 
 def build_rows(entries: list[Entry], t: Translator) -> list[CatalogRow]:
@@ -104,9 +109,36 @@ def build_rows(entries: list[Entry], t: Translator) -> list[CatalogRow]:
 
 
 @router.get("/catalogs", response_class=HTMLResponse)
-def catalogs(request: Request) -> HTMLResponse:
-    rows = build_rows(request.app.state.registry.entries(), request.app.state.translator)
-    return render(request, "admin_catalogs.html", rows=rows)
+def catalogs(request: Request, reminded: bool = False) -> HTMLResponse:
+    state = request.app.state
+    rows = build_rows(state.registry.entries(), state.translator)
+    identity = require_trainer(request)
+    for row in rows:
+        if row.entry.path.exists():
+            row.changed_at = datetime.fromtimestamp(row.entry.path.stat().st_mtime, UTC)
+        owner = row.entry.catalog.workbook.owner if row.entry.catalog else None
+        if owner:
+            user = state.users.get(owner)
+            row.owner_name = user.name if user else owner
+            row.remind = bool(identity.can_admin and state.mailer.enabled and user and user.email)
+    return render(request, "admin_catalogs.html", rows=rows, reminded=reminded)
+
+
+@router.post("/catalogs/{workbook_id}/remind", dependencies=ADMIN_FORM)
+def remind_owner(request: Request, workbook_id: str, background: BackgroundTasks):
+    """Ask the responsible Fachbetreuer to check that a workbook is up to date."""
+    catalog = request.app.state.registry.get(workbook_id)
+    if catalog is None or not catalog.workbook.owner:
+        raise HTTPException(status_code=404)
+    notify(
+        request,
+        background,
+        [catalog.workbook.owner],
+        "reminder",
+        f"/admin/editor/{workbook_id}",
+        workbook=catalog.workbook.title,
+    )
+    return RedirectResponse("/admin/catalogs?reminded=1", status_code=303, background=background)
 
 
 # --------------------------------------------------------------------------- users
@@ -202,18 +234,22 @@ def create_user(
     name: Annotated[str, Form(max_length=200)] = "",
     username: Annotated[str, Form(max_length=200)] = "",
     role: Annotated[str, Form(max_length=20)] = "apprentice",
+    email: Annotated[str, Form(max_length=254)] = "",
     workbooks: Annotated[list[str] | None, Form()] = None,
 ) -> HTMLResponse:
     name = name.strip()
     username = username.strip().lower()
     selected = [w for w in (workbooks or []) if _ID_RE.fullmatch(w)]
-    form = {"name": name, "username": username, "role": role, "workbooks": selected}
+    email = email.strip()
+    form = {"name": name, "username": username, "role": role, "workbooks": selected, "email": email}
     existing = request.app.state.users.all()
     error = None
     if not name:
         error = "admin.users.error_name"
     elif role not in ROLES:
         error = "admin.users.error_role"
+    if not error:
+        error = _email_problem(request, email)
     if not username and not error:
         username = suggest_username(name, existing)
     if not error and not is_valid_username(username):
@@ -225,7 +261,36 @@ def create_user(
     link = request.app.state.accounts.create_user(
         username, name, role, selected if role == "apprentice" and selected else None
     )
+    if email:
+        request.app.state.users.set_email(username, email)
     return page(request, invite={"username": username, "name": name, "link": link})
+
+
+def _email_problem(request: Request, email: str, username: str | None = None) -> str | None:
+    """Translation key if ``email`` is malformed or belongs to somebody else."""
+    if not email:
+        return None
+    if not re.fullmatch(EMAIL_PATTERN, email):
+        return "admin.users.error_email"
+    others = request.app.state.users.all().items()
+    if any(n != username and u.email and u.email.lower() == email.lower() for n, u in others):
+        return "admin.users.error_email_taken"
+    return None
+
+
+@router.post("/users/{username}/email", dependencies=ADMIN_FORM)
+def change_email(
+    request: Request,
+    username: str,
+    identity: Admin,
+    email: Annotated[str, Form(max_length=254)] = "",
+):
+    username = _target(request, username, identity)
+    email = email.strip()
+    if error := _email_problem(request, email, username):
+        return page(request, status_code=400, error=error)
+    request.app.state.users.set_email(username, email or None)
+    return RedirectResponse("/admin/users", status_code=303)
 
 
 def _target(request: Request, username: str, identity: Identity) -> str:

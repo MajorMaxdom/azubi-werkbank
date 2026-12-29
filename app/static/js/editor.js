@@ -10,6 +10,7 @@
   var T = {};
   var state = null;        // catalog data; levels are edited as state._levels (array)
   var baseHash = null;
+  var staff = [];          // [username, name] of possible workbook owners
   var locked = {};         // task id -> [answer ids] with saved data
   var origIds = new WeakMap();
   var uids = new WeakMap();
@@ -242,6 +243,8 @@
         field(t("field_title"), p + ".title", "text", { wide: true }),
         field(t("field_subtitle"), p + ".subtitle", "text", { wide: true }),
         field(t("field_brand"), p + ".brand", "text"),
+        field(t("field_audience"), p + ".audience", "text", { hint: t("hint_audience") }),
+        field(t("field_owner"), p + ".owner", "select", { hint: t("hint_owner"), options: ownerOptions() }),
         field(t("field_footer"), p + ".footer", "text"),
         field(t("field_description"), p + ".description", "textarea", { wide: true, rows: 2 }),
         field(t("field_intro"), p + ".intro", "textarea", { wide: true, rows: 8, hint: t("hint_markdown") }),
@@ -249,6 +252,10 @@
         field(t("signoff_title"), p + ".signoff.title", "text")),
       headerFields(),
       colorsSection());
+  }
+
+  function ownerOptions() {
+    return [["", t("owner_none")]].concat(staff.map(function (s) { return [s[0], s[1] + " (" + s[0] + ")"]; }));
   }
 
   function headerFields() {
@@ -782,8 +789,41 @@
 
   // ------------------------------------------------------------------ preview
 
-  function preview(path) {
-    var box = document.querySelector('[data-preview="' + path + '"]');
+  var lastTask = null;  // task object last worked on; the top bar previews it
+
+  function taskPaths() {
+    var paths = [];
+    (state.modules || []).forEach(function (m, mi) {
+      (m.tasks || []).forEach(function (task, ti) { paths.push("modules." + mi + ".tasks." + ti); });
+    });
+    (state.days || []).forEach(function (d, di) {
+      (d.modules || []).forEach(function (m, mi) {
+        (m.tasks || []).forEach(function (task, ti) { paths.push("days." + di + ".modules." + mi + ".tasks." + ti); });
+      });
+    });
+    return paths;
+  }
+
+  function remember(target) {
+    var item = target.closest && target.closest("[data-task-path]");
+    if (item && state) lastTask = getPath(item.getAttribute("data-task-path"));
+  }
+
+  function previewFromBar() {
+    var paths = taskPaths();
+    var path = paths.filter(function (p) { return getPath(p) === lastTask; })[0] || paths[0];
+    if (!path) return;
+    var dialog = document.querySelector("[data-preview-dialog]");
+    if (dialog.showModal) dialog.showModal();
+    else dialog.setAttribute("open", "");
+    preview(path, document.querySelector('[data-preview="_dialog"]'));
+  }
+
+  root.addEventListener("focusin", function (event) { remember(event.target); });
+  root.addEventListener("click", function (event) { remember(event.target); });
+
+  function preview(path, target) {
+    var box = target || document.querySelector('[data-preview="' + path + '"]');
     if (!box) return;
     box.textContent = t("loading");
     api("POST", "/api/editor/preview", { task: strip(getPath(path)), levels: levelsDict() }).then(function (res) {
@@ -945,6 +985,7 @@
   }
 
   document.addEventListener("click", function (event) {
+    if (event.target.closest("[data-editor-preview]")) { previewFromBar(); return; }
     var save_ = event.target.closest("[data-editor-save]");
     if (save_) { event.preventDefault(); save(); return; }
     if (event.target.closest("[data-reload]")) { dirty = false; window.location.reload(); return; }
@@ -994,6 +1035,8 @@
     });
     delete state.levels;
     rememberOrigIds();
+    staff = loaded.staff || [];
+    document.querySelectorAll("[data-editor-preview]").forEach(function (b) { b.disabled = false; });
     document.querySelectorAll("[data-editor-save]").forEach(function (b) { b.disabled = false; });
     status(null);
     render();

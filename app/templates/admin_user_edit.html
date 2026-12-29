@@ -41,7 +41,7 @@
     <legend class="visually-hidden">{{ wb.meta.title }}</legend>
     <label class="option assign-head">
       <input type="checkbox" name="workbooks" value="{{ wid }}"{% if user.workbooks and wid in user.workbooks %} checked{% endif %}>
-      <span><strong>{{ wb.meta.title }}</strong> <span class="mono">({{ wid }})</span></span>
+      <span><strong>{{ wb.meta.title }}</strong> <span class="mono">({{ wid }})</span>{% if wb.meta.audience %} · {{ wb.meta.audience }}{% endif %}</span>
     </label>
     <div class="field">
       <label class="micro-label" for="sup-{{ wid }}">{{ t('admin.users.workbook_supervisor') }}</label>

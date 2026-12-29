@@ -58,6 +58,7 @@
   </p>
   {% elif locked %}<p class="preview-note">{{ t('workbook.preview_trainer') }}</p>{% endif %}
   <header class="doc-head">
+    {% if not static and pv.editable %}<p class="greeting">{{ t('workbook.owner_line', name=identity.user.name) }}</p>{% endif %}
     <h1>{{ wb.meta.title }}</h1>
     {% if wb.meta.subtitle %}<p class="doc-sub">{{ wb.meta.subtitle }}</p>{% endif %}
     {% if wb.meta.header_fields %}
@@ -130,6 +131,16 @@
 
   {% if wb.meta.signoff.enabled and (is_trainer or (pv.progress and pv.progress.signoff.date)) %}
   {% include "partials/signoff.html" %}
+  {% endif %}
+
+  {% if pv.editable and not static %}
+  <section class="panel submit-box">
+    <p>{{ t('submit.intro') }}</p>
+    <button type="button" class="button" data-submit data-url="/api/progress/{{ wb.meta.id }}/submit"
+      data-text-done="{{ t('submit.done', count='{count}') }}" data-text-nothing="{{ t('submit.nothing') }}"
+      data-text-failed="{{ t('submit.failed') }}">{{ t('submit.button') }}</button>
+    <p class="submit-status" data-submit-status role="status" hidden></p>
+  </section>
   {% endif %}
 
   {% if wb.meta.footer %}<footer class="doc-foot">{{ wb.meta.footer }}</footer>{% endif %}

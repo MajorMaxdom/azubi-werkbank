@@ -1200,6 +1200,33 @@
           "description": "Markdown intro box below the header.",
           "title": "Intro"
         },
+        "audience": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Who the workbook is for, e.g. '1. Lehrjahr'.",
+          "title": "Audience"
+        },
+        "owner": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Username of the Fachbetreuer responsible for the content. Only they and\ncoordinators may then edit the workbook in the browser.",
+          "title": "Owner"
+        },
         "header_fields": {
           "default": [],
           "description": "Extra per-user inputs in the document header.",

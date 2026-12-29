@@ -3,6 +3,7 @@
 {% block content %}
 <h1 class="page-title">{{ t('admin.catalogs.heading') }}</h1>
 <p class="page-intro">{{ t('admin.catalogs.intro') }}</p>
+{% if reminded %}<p class="form-success" role="status">{{ t('admin.catalogs.reminded') }}</p>{% endif %}
 {% if rows %}
 <div class="table-wrap">
   <table class="data-table">
@@ -12,7 +13,8 @@
         <th scope="col">{{ t('admin.catalogs.workbook') }}</th>
         <th scope="col">{{ t('admin.catalogs.version') }}</th>
         <th scope="col">{{ t('admin.catalogs.status') }}</th>
-        <th scope="col">{{ t('admin.catalogs.loaded_at') }}</th>
+        <th scope="col">{{ t('admin.catalogs.owner') }}</th>
+        <th scope="col">{{ t('admin.catalogs.changed_at') }}</th>
       </tr>
     </thead>
     <tbody>
@@ -23,11 +25,20 @@
         <td>{% if cat %}<span class="mono">{{ cat.workbook.id }}</span><br>{{ cat.workbook.title }}{% else %}{{ t('admin.catalogs.never') }}{% endif %}</td>
         <td class="mono">{{ cat.workbook.version if cat else t('admin.catalogs.never') }}</td>
         <td><span class="status status-{{ row.status }}">{{ row.status_label }}</span></td>
-        <td class="mono">{{ row.entry.loaded_at | de_datetime(true) if row.entry.loaded_at else t('admin.catalogs.never') }}</td>
+        <td>
+          {{ row.owner_name or t('admin.catalogs.never') }}
+          {% if row.remind %}
+          <form method="post" action="/admin/catalogs/{{ cat.workbook.id }}/remind" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="button button-quiet">{{ t('admin.catalogs.remind') }}</button>
+          </form>
+          {% endif %}
+        </td>
+        <td class="mono">{{ row.changed_at | de_date if row.changed_at else t('admin.catalogs.never') }}</td>
       </tr>
       {% if row.errors or row.warnings %}
       <tr class="row-detail">
-        <td colspan="5">
+        <td colspan="6">
           {% if row.errors %}
           <span class="micro-label">{{ t('admin.catalogs.errors') }}</span>
           <ul class="issue-list">

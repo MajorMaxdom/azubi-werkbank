@@ -125,6 +125,11 @@ class WorkbookMeta(Strict):
     """One or two sentences for the start page."""
     intro: str | None = None
     """Markdown intro box below the header."""
+    audience: str | None = None
+    """Who the workbook is for, e.g. '1. Lehrjahr'."""
+    owner: Id | None = None
+    """Username of the Fachbetreuer responsible for the content. Only they and
+    coordinators may then edit the workbook in the browser."""
     header_fields: list[HeaderField] = []
     """Extra per-user inputs in the document header."""
     footer: str | None = None

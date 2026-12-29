@@ -48,6 +48,7 @@ export:
   not_signed: Noch nicht abgenommen.
 
 workbook:
+  owner_line: "Arbeitsheft von {name}"
   preview_trainer: "Vorschau: Als Fachbetreuer kannst du in diesem Heft keine Antworten speichern."
 
 task:
@@ -181,6 +182,7 @@ events:
 index:
   title: Arbeitshefte
   heading: Deine Arbeitshefte
+  greeting: "Hallo {name}!"
   empty: Es sind noch keine Arbeitshefte vorhanden.
   tasks:
     one: "{count} Aufgabe"
@@ -204,6 +206,10 @@ admin:
     role_trainer: Fachbetreuer
     make_coordinator: Zum Koordinator machen
     make_trainer: Zum Fachbetreuer machen
+    email: E-Mail
+    email_hint: Optional. Für Benachrichtigungen und zum Anmelden statt mit dem Benutzernamen.
+    error_email: Das ist keine gültige E-Mail-Adresse.
+    error_email_taken: Diese E-Mail-Adresse gehört schon zu einem anderen Konto.
     error_self_role: Du kannst deine eigene Rolle nicht ändern.
     role_apprentice: Azubi
     workbooks: Arbeitshefte
@@ -267,6 +273,10 @@ admin:
     version: Version
     status: Status
     loaded_at: Geladen
+    owner: Verantwortlich
+    changed_at: Zuletzt geändert
+    remind: Erinnern
+    reminded: Die Erinnerung wurde verschickt.
     status_ok: OK
     status_error: Fehler
     status_stale: Fehler – letzte gültige Version aktiv
@@ -335,6 +345,7 @@ errors:
 auth:
   login_title: Anmelden
   username: Benutzername
+  login_name: Benutzername oder E-Mail
   password: Passwort
   login: Anmelden
   logout: Abmelden
@@ -354,6 +365,9 @@ editor:
   title: Arbeitshefte bearbeiten
   intro: Hefte im Browser bearbeiten oder neu anlegen. Gespeichert wird als YAML im Verzeichnis „workbooks“; vor jedem Speichern wird die alte Datei gesichert.
   edit: Bearbeiten
+  preview: Vorschau
+  preview_close: Vorschau schließen
+  not_owner: Nur die verantwortliche Person oder die Koordination kann dieses Heft bearbeiten.
   has_errors: Datei hat Fehler – es wird die letzte gültige Version bearbeitet.
   not_editable: Erst die Fehler in der Datei beheben (siehe Kataloge).
   new_heading: Neues Arbeitsheft
@@ -408,6 +422,11 @@ editor_ui:
   field_title: Titel
   field_subtitle: Untertitel
   field_brand: Kurzname in der Kopfleiste
+  field_audience: Zielgruppe
+  hint_audience: z. B. 1. Lehrjahr
+  field_owner: Fachlich verantwortlich
+  hint_owner: Ist jemand eingetragen, kann nur diese Person oder die Koordination das Heft bearbeiten.
+  owner_none: — niemand —
   field_footer: Fußzeile
   field_description: Beschreibung für die Startseite
   field_intro: Einleitung
@@ -708,3 +727,24 @@ editor_delete:
   submit: Heft endgültig löschen
   error_confirm: Die eingetippte Heft-ID stimmt nicht. Es wurde nichts gelöscht.
   done: "Das Heft „{id}“ wurde gelöscht. Die Katalogdatei liegt in workbooks/_backups/deleted/."
+
+submit:
+  intro: Deine Antworten werden automatisch gespeichert. Wenn du fertig bist, gib deine erledigten Aufgaben zur Kontrolle ab.
+  button: Speichern und zur Kontrolle abgeben
+  done: "Gespeichert. Zur Kontrolle abgegeben: {count} Aufgabe(n)."
+  nothing: Gespeichert. Es gibt keine neu erledigten Aufgaben zum Abgeben.
+  failed: Abgeben fehlgeschlagen. Bitte lade die Seite neu und versuche es noch einmal.
+
+mail:
+  submitted:
+    subject: "{apprentice} hat Aufgaben zur Kontrolle abgegeben"
+    body: "Hallo {recipient},\n\n{apprentice} hat im Heft „{workbook}“ Aufgaben zur Kontrolle abgegeben.\n\n{url}\n"
+  question:
+    subject: "Rückfrage von {sender}"
+    body: "Hallo {recipient},\n\n{sender} hat im Heft „{workbook}“ eine Rückfrage gestellt.\n\n{url}\n"
+  answered:
+    subject: "Neue Nachricht von {sender}"
+    body: "Hallo {recipient},\n\n{sender} hat dir im Heft „{workbook}“ geantwortet.\n\n{url}\n"
+  reminder:
+    subject: "Bitte Arbeitsheft prüfen: {workbook}"
+    body: "Hallo {recipient},\n\nbitte prüfe, ob die Inhalte im Heft „{workbook}“ noch aktuell sind.\n\n{url}\n"
